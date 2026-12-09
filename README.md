@@ -145,6 +145,13 @@ GitHub Actions); without one it does nothing. The free plan allows 250 requests 
 runs at most every 4 hours and only while an RLCS match is within 48 hours, and stops for the month at 230 requests,
 counted in `data/odds.json`. Settings are under `odds:` in config.yaml (`bookmakers` adds books, one request each).
 `python -m src.odds --force` refreshes now.
+### Team logos
+`python -m src.ingest.logos` (part of `run_all`) puts each team's logo next to its name on the dashboard. It expands
+Liquipedia's `{{TeamIcon}}` template for every active team (light-mode and dark-mode icons where Liquipedia has both),
+downloads a small thumbnail once and stores it as a WebP icon in `data/raw/liquipedia/logos/` (kept in the Actions cache).
+The first run fetches every active team's logo (a few minutes at Liquipedia's request pace); later runs only look up new
+teams, and each team again after `logos.recheck_days`. Logos belong to the teams; Liquipedia hosts them as fair-use logos,
+and the page footer says so. Settings are under `logos:` in config.yaml.
 
 ### Website (GitHub + Vercel)
 The dashboard can also be a public website. The code lives on the repo's `main` branch; the page is pushed to

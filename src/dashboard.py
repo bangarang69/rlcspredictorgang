@@ -20,6 +20,7 @@ import pandas as pd
 
 from src.common import connect_db, get_logger, load_config, project_path
 from src.odds import load_state, match_odds
+from src.ingest.logos import page_logos
 from src.rating.run_elo import run_elo
 
 log = get_logger("dashboard")
@@ -228,6 +229,7 @@ def build(cfg, conn) -> dict:
         "matches": match_history(conn, cfg),
         "matchups": matchups,
         "about": about_facts(conn, cfg),
+        "logos": page_logos(),
     }
 
 

@@ -157,6 +157,16 @@ tr.detail:hover { background: none; }
 .prose p { margin: 6px 0 10px; color: var(--ink-2); }
 .tlink { color: inherit; text-decoration: none; }
 .tlink:hover, .tlink:focus-visible { text-decoration: underline; }
+.tlink { white-space: nowrap; }
+.tlogo { height: 1.25em; width: auto; max-width: 3.2em; object-fit: contain; vertical-align: -0.28em; margin-right: 0.35em; }
+.phead .tlogo { height: 1.1em; max-width: 2.6em; vertical-align: -0.16em; }
+.tlogo.dk { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .tlogo.lt { display: none; }
+  :root:where(:not([data-theme="light"])) .tlogo.dk { display: inline; }
+}
+:root[data-theme="dark"] .tlogo.lt { display: none; }
+:root[data-theme="dark"] .tlogo.dk { display: inline; }
 .namerow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .namerow .tlink { font-weight: 600; }
 .charttog { padding: 1px 8px; font-size: 12px; border-radius: 999px; color: var(--ink-2); }
@@ -533,8 +543,15 @@ function makeRankings(opts) {
   return { draw };
 }
 
+// Team logo from Liquipedia (src/ingest/logos.py): one image, or a light/dark pair switched by the theme.
+function teamLogo(name) {
+  const L = (D.logos || {})[name];
+  if (!L) return [];
+  const img = (src, mode) => el("img", { class: "tlogo" + (mode ? " " + mode : ""), src, alt: "", loading: "lazy", decoding: "async" });
+  return L[1] ? [img(L[0], "lt"), img(L[1], "dk")] : [img(L[0])];
+}
 function teamLink(name, label) {      // opens the team's page; inside a clickable row it doesn't expand the row
-  const a = el("a", { href: "#team=" + encodeURIComponent(name), class: "tlink", text: label || name });
+  const a = el("a", { href: "#team=" + encodeURIComponent(name), class: "tlink" }, ...teamLogo(name), label || name);
   a.addEventListener("click", (e) => e.stopPropagation());
   return a;
 }
@@ -1014,7 +1031,7 @@ function renderTeam(name) {
     setTimeout(() => document.querySelector("#matchup .teamin:last-of-type").focus(), 50);
   });
   box.append(el("div", { class: "phead" },
-    el("div", {}, el("h1", { text: name }),
+    el("div", {}, el("h1", {}, ...teamLogo(name), name),
       el("div", { class: "hint", text: info
         ? `${info.region} · #${info.rank} of ${D.teams.length} active teams · #${info.rank_in_region} in ${info.region} · last played ${fmtDate(info.last_played)}`
         : `Not active in the last ${D.settings.active_days} days, so it has no current rating. Results and head-to-head below.` })),
@@ -1166,7 +1183,7 @@ route();
 $("foot").append(`Page built ${new Date(D.built_at).toLocaleString()}. Match data from `,
   el("a", { href: "https://liquipedia.net/rocketleague/", text: "Liquipedia", rel: "noopener" }),
   " (CC BY-SA 3.0) and ", el("a", { href: "https://ballchasing.com", text: "ballchasing.com", rel: "noopener" }),
-  ". Fan project, not affiliated with Psyonix, Epic Games or RLCS. Predictions are estimates, not betting advice.");
+  ". Team logos are the property of their teams, shown via Liquipedia to identify them. Fan project, not affiliated with Psyonix, Epic Games, RLCS or any team. Predictions are estimates, not betting advice.");
 let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { const h = decodeURIComponent(location.hash.slice(1)); if (!h.startsWith("team=")) route(); }, 150); });
 </script>
 </body>
