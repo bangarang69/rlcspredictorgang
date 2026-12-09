@@ -17,6 +17,10 @@ from src.common import get_logger
 log = get_logger("http")
 
 
+class RateLimited(Exception):
+    """The API kept answering 429 Too Many Requests: stop calling it for this run."""
+
+
 class RateLimiter:
     """Enforces a minimum gap between calls and an optional cap per rolling hour."""
 
@@ -46,8 +50,12 @@ class RateLimiter:
 
 
 class CachedClient:
-    def __init__(self, base_url: str, headers: dict, max_retries: int = 5, backoff_base: float = 2.0):
+    def __init__(self, base_url: str, headers: dict, max_retries: int = 5, backoff_base: float = 2.0,
+                 abort_on_rate_limit: bool = False):
+        """abort_on_rate_limit: raise RateLimited when every attempt at a request was refused with 429,
+        instead of returning None and moving on to the next request (which would be refused too)."""
         self.base_url = base_url.rstrip("/")
+        self.abort_on_rate_limit = abort_on_rate_limit
         self.session = requests.Session()
         self.session.headers.update(headers)
         self.max_retries = max_retries
@@ -62,6 +70,7 @@ class CachedClient:
             return json.loads(cache_file.read_text(encoding="utf-8"))
 
         url = path_or_url if path_or_url.startswith("http") else self.base_url + path_or_url
+        only_429 = True
         for attempt in range(1, self.max_retries + 1):
             limiter.wait()
             try:
@@ -71,6 +80,7 @@ class CachedClient:
                     response = self.session.get(url, params=params, timeout=60)
             except requests.RequestException as exc:
                 log.warning("Network error on %s (attempt %s): %s", url, attempt, exc)
+                only_429 = False
                 time.sleep(self.backoff_base ** attempt)
                 continue
             if response.status_code == 200:
@@ -80,11 +90,18 @@ class CachedClient:
                 self.stats["fetched"] += 1
                 return data
             if response.status_code == 429 or response.status_code >= 500:
+                only_429 = only_429 and response.status_code == 429
                 wait = self.backoff_base ** attempt * (10 if response.status_code == 429 else 1)
+                retry_after = response.headers.get("Retry-After", "")
+                if response.status_code == 429 and retry_after.isdigit():
+                    wait = max(wait, min(int(retry_after), 600))     # the server says how long; cap at 10 min
                 log.warning("HTTP %s on %s, retrying in %.0fs", response.status_code, url, wait)
                 time.sleep(wait)
                 continue
             log.error("HTTP %s on %s %s: %s", response.status_code, url, params or "", response.text[:300])
+            only_429 = False
             break
         self.stats["failed"] += 1
+        if only_429 and self.abort_on_rate_limit:
+            raise RateLimited(f"{url} refused {self.max_retries} attempts with HTTP 429")
         return None

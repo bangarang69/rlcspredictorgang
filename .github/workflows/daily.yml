@@ -74,6 +74,7 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         env:
           BALLCHASING_API_KEY: ${{ secrets.BALLCHASING_API_KEY }}
+          LIQUIPEDIA_CONTACT: ${{ secrets.LIQUIPEDIA_CONTACT }}   # email for Liquipedia's User-Agent (optional)
         run: python -W ignore -m src.run_all
 
       - name: Save the prediction log and match window
