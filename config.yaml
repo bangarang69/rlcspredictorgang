@@ -166,6 +166,7 @@ dashboard:
   value_min_edge: 0.05        # Stake odds check: "Worth it" needs model % x odds - 1 of at least this (a cushion for model error)
 schedule:
   daily_time: "07:00"         # macOS: when launchd runs run_all (python -m src.schedule_mac install to apply)
+  # GitHub Actions runs on its own clock: the cron line in .github/workflows/daily.yml (UTC)
 run_all:
   download_replay_details: false   # per-replay detailed stats (boost, positioning...). No feature uses them yet; true to resume
   details_max_calls: 900      # per scheduled run; the free ballchasing key allows 1000 detail calls/hour

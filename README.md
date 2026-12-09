@@ -147,6 +147,18 @@ a separate `site` branch that holds only `index.html` and is replaced by one new
 - Vercel: Production Branch `site` (Settings → Environments → Production → Branch Tracking). The published `vercel.json` makes it a static page whatever the framework preset says.
 - Only the page is published. The data (`data/`), models, logs and `.env` stay on your computer (see `.gitignore`).
 
+### Daily run on GitHub Actions (no computer needed)
+`.github/workflows/daily.yml` runs `python -m src.run_all` on GitHub's servers every day at 13:00 UTC (07:00 US
+Central; change the `cron` line to move it) and publishes the website, so your own computer can be off.
+- The ballchasing key is the repo secret `BALLCHASING_API_KEY` (Settings → Secrets and variables → Actions).
+- The downloaded data (`data/raw`, about 1 GB) is kept in the GitHub Actions cache between runs. If the cache is
+  ever gone (GitHub drops entries unused for 7 days), the run restores the copy attached to the `data-seed` release.
+- After each run the prediction log (`data/prediction_log.csv`) is committed to `main`: `git pull` to get it locally.
+- Run it by hand: Actions tab → "Daily update" → "Run workflow". The run log is kept as an artifact for 14 days.
+- Use either this or the Mac/Windows schedule, not both: two machines publishing would overwrite each other.
+  (`python -m src.schedule_mac uninstall` removes the Mac job.)
+- Uses `requirements-lock.txt` (exact versions) and Python 3.9, the same as the local environment.
+
 ### Power BI tables
 | Table | One row per | Use for |
 |---|---|---|

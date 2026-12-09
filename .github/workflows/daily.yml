@@ -1,0 +1,88 @@
+# Daily pipeline on GitHub's servers, so the website updates without your Mac.
+# Same steps as the Mac's launchd job (python -m src.run_all); publishing pushes the page to the
+# site branch, which Vercel deploys. See README, "Daily run on GitHub Actions".
+name: Daily update
+
+on:
+  schedule:
+    - cron: "0 13 * * *"      # 13:00 UTC = 07:00 US Central (GitHub schedules can start a few minutes late)
+  workflow_dispatch:          # "Run workflow" button on the Actions tab
+
+concurrency:
+  group: daily-update         # never two runs at once
+  cancel-in-progress: false
+
+permissions:
+  contents: write             # push the site branch and the prediction log
+
+env:
+  SEED_TAG: data-seed         # GitHub release holding a one-time copy of data/raw (used if the cache is gone)
+  SEED_FILE: raw.tar.gz
+
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.9"
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+
+      - name: Install packages
+        run: pip install -r requirements-lock.txt
+
+      # The downloaded Liquipedia/ballchasing data (~1 GB) is kept between runs in GitHub's cache,
+      # so each run only fetches what is new. A new cache entry is saved after every run.
+      - name: Restore downloaded data
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: data/raw
+          key: raw-${{ github.run_id }}
+          restore-keys: raw-
+
+      - name: Restore from the seed release (cache missing)
+        if: steps.cache.outputs.cache-matched-key == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$SEED_TAG" --pattern "$SEED_FILE" --dir /tmp
+          tar -xzf "/tmp/$SEED_FILE" -C data
+
+      - name: Git identity (Vercel's Hobby plan only deploys commits by the account owner)
+        run: |
+          git config user.name "bangarang69"
+          git config user.email "bangarang69@users.noreply.github.com"
+
+      - name: Run the pipeline
+        env:
+          BALLCHASING_API_KEY: ${{ secrets.BALLCHASING_API_KEY }}
+        run: python -W ignore -m src.run_all
+
+      - name: Save the prediction log
+        run: |
+          git add data/prediction_log.csv
+          if ! git diff --cached --quiet; then
+            git commit -m "Prediction log $(date -u +%F)"
+            git pull --rebase --quiet
+            git push
+          fi
+
+      - name: Save downloaded data
+        if: always() && hashFiles('data/raw/liquipedia/team_codes.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: data/raw
+          key: raw-${{ github.run_id }}
+
+      - name: Keep the run log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pipeline-log
+          path: outputs/logs/pipeline.log
+          retention-days: 14
