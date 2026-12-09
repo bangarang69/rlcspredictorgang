@@ -125,7 +125,7 @@ h3 { font-size: 15px; margin: 24px 0 4px; }
 .qbar .fill.low { background: var(--warn); }
 .qbar .fill.out { background: var(--bad); }
 .qbar .num { font-variant-numeric: tabular-nums; }
-.qbar .name { min-width: 64px; }
+.qbar .name { min-width: 92px; color: var(--ink); font-weight: 600; }
 @keyframes pulse { from { transform: scale(1); opacity: 0.7; } to { transform: scale(2.8); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .pulse::after { animation: none; } }
 .rings { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
@@ -614,7 +614,8 @@ function pager(prefix, render) {   // "Show more" paging for a filtered list
 
 // ---------------- Performance ----------------
 function updatedLine() {
-  const ms = Date.now() - Date.parse(D.built_at), min = Math.max(0, Math.round(ms / 6e4));
+  // The stats update's time, not the page build's: a layout deploy rebuilds the page from the last stats.
+  const ms = Date.now() - Date.parse(D.stats_at || D.built_at), min = Math.max(0, Math.round(ms / 6e4));
   const unit = (n, w) => `${n} ${w}${n === 1 ? "" : "s"} ago`;
   const ago = min < 1 ? "just now" : min < 60 ? unit(min, "min") : min < 48 * 60 ? unit(Math.round(min / 60), "hour") : unit(Math.round(min / 1440), "day");
   const stale = ms > D.settings.stale_hours * 36e5;
@@ -636,7 +637,7 @@ function quotaBar(name, left, total, title) {
     el("span", { class: "name", text: name }),
     el("span", { class: "track" }, el("span", { class: "fill" + (share <= 0.02 ? " out" : share < 0.2 ? " low" : ""),
                                                  style: `width:${(share * 100).toFixed(1)}%` })),
-    el("span", { class: "num", text: `${left.toLocaleString()} / ${total.toLocaleString()}` }));
+    el("span", { class: "num", text: `${left.toLocaleString()} / ${total.toLocaleString()} left` }));
 }
 function quotaBars() {
   const Q = D.quota;
@@ -648,7 +649,7 @@ function quotaBars() {
     const used = o.month === month ? o.used : 0;          // a new month: OddsPapi has reset the count
     const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
     const resets = next.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-    wrap.append(quotaBar("OddsPapi", Math.max(0, o.limit - used), o.limit,
+    wrap.append(quotaBar("OddsPapi API", Math.max(0, o.limit - used), o.limit,
       `OddsPapi requests left this month (resets ${resets}, 00:00 UTC). ` +
       (o.from_account ? "Count from OddsPapi's account page" : "Count kept by the pipeline") +
       (o.checked_at ? `, checked ${fmtDate(o.checked_at)}.` : ".") +
@@ -659,7 +660,7 @@ function quotaBars() {
     const since = now.getTime() - 36e5;
     let used = 0, parse = 0;
     for (const [m, n, p] of l.minutes) if (Date.parse(m.replace("Z", ":00Z")) + 6e4 > since) { used += n; parse += p; }
-    wrap.append(quotaBar("Liquipedia", Math.max(0, l.per_hour - used), l.per_hour,
+    wrap.append(quotaBar("Liquipedia API", Math.max(0, l.per_hour - used), l.per_hour,
       `Liquipedia requests left in the past hour. Liquipedia has no daily or monthly quota; its API terms cap ` +
       `the pace at 1 request every 2 s (${l.per_hour.toLocaleString()} an hour) and 1 parse every 30 s ` +
       `(${l.parse_per_hour} an hour; ${parse} used). The bar refills as the hour rolls on.` +

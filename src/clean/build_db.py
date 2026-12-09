@@ -844,9 +844,19 @@ class Builder:
             "team_a_id": m["team_ids"][0], "team_b_id": m["team_ids"][1], "best_of": m["bestof"]}
             for m in self.upcoming])
         conn.executemany("INSERT INTO data_issues VALUES (?,?,?,?,?)", self.issues)
+        conn.execute("INSERT INTO meta VALUES ('data_checked_at', ?)", (self.data_checked_at(),))
         conn.commit()
         conn.close()
         log.info("Wrote %s; %s data issues flagged", self.config["paths"]["db"], len(self.issues))
+
+    def data_checked_at(self) -> str:
+        """When Liquipedia was last asked for news: the newest API answer in the raw cache (every stats run
+        re-asks, and the caches keep file times). The page's "Last updated" shows this, so a layout-only
+        rebuild does not make old numbers look fresh."""
+        api = self.raw / "liquipedia" / "api"
+        newest = max((f.stat().st_mtime for f in api.rglob("*.json")), default=None) if api.exists() else None
+        when = datetime.fromtimestamp(newest, timezone.utc) if newest else datetime.now(timezone.utc)
+        return when.strftime("%Y-%m-%dT%H:%M:%SZ")
 
     def run(self):
         self.load_liquipedia()
