@@ -1,8 +1,9 @@
-# The pipeline on GitHub's servers, so the website updates without your Mac.
+# Stats update: the pipeline on GitHub's servers, so the website's numbers update without your Mac.
 # Wakes every 30 minutes; does the full update (python -m src.run_all, ~8 min) only while an RLCS event is on,
 # when a match is coming up, or once a day (src/match_window.py, settings under server: in config.yaml).
 # Publishing pushes the page to the site branch, which Vercel deploys. See README, "Daily run on GitHub Actions".
-name: Daily update
+# Page layout changes merged to main go live on their own through layout.yml, without waiting for this.
+name: Stats update
 
 on:
   schedule:
@@ -76,7 +77,7 @@ jobs:
           BALLCHASING_API_KEY: ${{ secrets.BALLCHASING_API_KEY }}
           LIQUIPEDIA_CONTACT: ${{ secrets.LIQUIPEDIA_CONTACT }}   # email for Liquipedia's User-Agent (optional)
           ODDSPAPI_API_KEY: ${{ secrets.ODDSPAPI_API_KEY }}       # bookmaker odds for upcoming matches (optional)
-        run: python -W ignore -m src.run_all
+        run: python -W ignore -m src.run_all --no-publish   # published below, with the latest layout from main
 
       - name: Save the prediction log, match window and odds
         if: steps.gate.outputs.run == 'true'
@@ -87,6 +88,27 @@ jobs:
             git pull --rebase --quiet
             git push
           fi
+
+      # Rebuild the page from this run's numbers with the newest layout on main (a layout change may have been
+      # merged while the pipeline ran), so this run never puts an older layout back on the site.
+      - name: Publish the website
+        if: steps.gate.outputs.run == 'true'
+        continue-on-error: true   # as before: a publish problem should not fail the stats run
+        run: |
+          git pull --rebase --autostash --quiet
+          python -W ignore -m src.dashboard
+          python -m src.publish
+
+      # What the layout deploy (layout.yml) needs to rebuild the page without re-running the pipeline.
+      - name: Save the page's inputs for layout deploys
+        if: steps.gate.outputs.run == 'true' && hashFiles('data/rlcs.db') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            data/rlcs.db
+            outputs/models
+            data/raw/liquipedia/logos
+          key: site-inputs-${{ github.run_id }}
 
       - name: Save downloaded data
         if: always() && steps.gate.outputs.run == 'true' && hashFiles('data/raw/liquipedia/team_codes.json') != ''

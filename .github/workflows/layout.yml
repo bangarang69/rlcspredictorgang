@@ -1,0 +1,75 @@
+# Layout deploy: when a change to the page itself is merged to main, put it on the website right away,
+# without waiting for the next stats update (daily.yml) and without re-running the ~8 minute pipeline.
+# It rebuilds the page from the numbers the last stats update saved (the "site-inputs" cache) and publishes it.
+# See README, "Daily run on GitHub Actions".
+name: Layout deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - src/dashboard_template.html   # the page: layout, styles, scripts
+      - src/dashboard.py              # what data the page is given
+      - assets/**                     # header logo
+      - .github/workflows/layout.yml
+  workflow_dispatch:                  # "Run workflow" button: republish the current layout now
+
+concurrency:
+  group: layout-deploy
+  cancel-in-progress: true            # two merges in a row: only the newest needs publishing
+
+permissions:
+  contents: write                     # push the site branch
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.9"
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+
+      - name: Install packages
+        run: pip install -r requirements-lock.txt
+
+      - name: Restore the last stats update's numbers
+        id: inputs
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            data/rlcs.db
+            outputs/models
+            data/raw/liquipedia/logos
+          key: site-inputs-${{ github.run_id }}
+          restore-keys: site-inputs-
+
+      # Only if no stats update has saved them yet (or GitHub dropped the cache): rebuild everything from the
+      # downloaded data instead. Slower (~5 min) but makes no API calls.
+      - name: Restore downloaded data (fallback)
+        if: steps.inputs.outputs.cache-matched-key == ''
+        uses: actions/cache/restore@v4
+        with:
+          path: data/raw
+          key: raw-${{ github.run_id }}
+          restore-keys: raw-
+
+      - name: Rebuild everything from downloaded data (fallback)
+        if: steps.inputs.outputs.cache-matched-key == ''
+        run: python -W ignore -m src.run_all --skip-ingest --no-publish
+
+      - name: Build the page
+        if: steps.inputs.outputs.cache-matched-key != ''
+        run: python -W ignore -m src.dashboard
+
+      - name: Git identity (Vercel's Hobby plan only deploys commits by the account owner)
+        run: |
+          git config user.name "bangarang69"
+          git config user.email "bangarang69@users.noreply.github.com"
+
+      - name: Publish the website
+        run: python -m src.publish
