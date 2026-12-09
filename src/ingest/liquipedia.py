@@ -33,8 +33,11 @@ class Liquipedia:
         config = load_config()
         self.cfg = config["sources"]["liquipedia"]
         self.raw = project_path(config["paths"]["raw_dir"]) / "liquipedia"
+        # Liquipedia rate-limits by IP (GitHub's runners share theirs): if it keeps refusing, stop and let
+        # the run continue with cached data instead of retrying every request for ~10 minutes each.
         self.client = CachedClient(self.cfg["api_url"], {"User-Agent": self.cfg["user_agent"],
-                                                         "Accept-Encoding": "gzip"})
+                                                         "Accept-Encoding": "gzip"},
+                                   max_retries=self.cfg.get("max_retries", 3), abort_on_rate_limit=True)
         self.limiter = RateLimiter(self.cfg["seconds_between_requests"])
         self.parse_limiter = RateLimiter(self.cfg["seconds_between_parse_requests"])
 

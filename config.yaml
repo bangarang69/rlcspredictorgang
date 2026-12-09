@@ -12,6 +12,7 @@ sources:
     user_agent: "rlcs-predictor/0.1 (personal RLCS research project)"
     seconds_between_requests: 2.5     # terms: max 1 request per 2s
     seconds_between_parse_requests: 31  # terms: max 1 parse/expandtemplates per 30s
+    max_retries: 3                    # on HTTP 429 (waits 20s, 40s, 80s); then the step stops and the run uses cached data
     # Liquipedia tier numbers: 1 = S-Tier (Majors, Worlds), 2 = A-Tier (RLCS regionals / open qualifiers)
     tiers: [1, 2]
     series_root: "Rocket League Championship Series"
