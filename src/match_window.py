@@ -2,6 +2,7 @@
 
     python -m src.match_window --write   # after a run: save event dates + scheduled match times (data/match_window.json)
     python -m src.match_window --check   # before a run: should this wake-up do the full update?
+    python -m src.match_window --next-wait   # after a run: minutes to wait before starting the next one
 
 A wake-up runs the full update when an RLCS event is on (from a little before its first day to a little
 after its last), when a known match starts soon, or once a day regardless (to find new events).
@@ -62,15 +63,29 @@ def should_run(cfg: dict, now: datetime) -> tuple[bool, str]:
     return False, "no RLCS event or match near"
 
 
+def next_wait(cfg: dict, now: datetime) -> int:
+    """Minutes until the workflow should start its next run: short while an event or match is on (or will be
+    within the short wait), long otherwise. The long wait is under hours_before_event, so a new event's start
+    is never missed."""
+    scfg = cfg["server"]
+    busy = scfg["chain_wait_minutes_busy"]
+    run, _ = should_run(cfg, now + timedelta(minutes=busy))
+    return busy if run else scfg["chain_wait_minutes_idle"]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--write", action="store_true")
     group.add_argument("--check", action="store_true")
+    group.add_argument("--next-wait", action="store_true")
     args = parser.parse_args()
     cfg = load_config()
     if args.write:
         write(cfg)
+        return
+    if args.next_wait:
+        print(next_wait(cfg, datetime.now(timezone.utc)))
         return
     run, reason = should_run(cfg, datetime.now(timezone.utc))
     log.info("Refresh %s: %s", "needed" if run else "skipped", reason)
