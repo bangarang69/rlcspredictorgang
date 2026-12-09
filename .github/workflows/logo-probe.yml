@@ -1,0 +1,41 @@
+# One-off probe: how does Liquipedia return team icons? 2 requests (1 expandtemplates, 1 imageinfo),
+# printed to the log. Runs once when this branch is pushed. Delete the branch afterwards.
+name: Logo probe
+
+on:
+  push:
+    branches: [claude/logo-probe]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Ask Liquipedia
+        env:
+          UA: "rlcs-predictor/0.1 (personal RLCS research project; ${{ secrets.LIQUIPEDIA_CONTACT }})"
+        run: |
+          api=https://liquipedia.net/rocketleague/api.php
+          curl -sS -m 60 --compressed -A "$UA" "$api" \
+            --data-urlencode action=expandtemplates --data-urlencode prop=wikitext \
+            --data-urlencode format=json --data-urlencode formatversion=2 \
+            --data-urlencode 'text={{TeamIcon|karmine corp}}@@{{TeamIcon|nrg}}@@{{TeamIcon|pioneers}}@@{{Team|nrg}}@@{{TeamShort|nrg}}' \
+            -o expand.json
+          echo "=== expandtemplates"; head -c 4000 expand.json; echo
+          files=$(python3 -c "
+          import json, re
+          w = json.load(open('expand.json'))['expandtemplates']['wikitext']
+          print('|'.join(sorted(set(re.findall(r'\[\[File:([^|\]]+)', w)))))
+          " || true)
+          echo "=== files: $files"
+          [ -n "$files" ] || exit 0
+          sleep 3
+          curl -sS -m 60 --compressed -A "$UA" -G "$api" \
+            --data-urlencode action=query --data-urlencode prop=imageinfo \
+            --data-urlencode iiprop=url\|size\|mime --data-urlencode iiurlheight=48 \
+            --data-urlencode format=json --data-urlencode formatversion=2 \
+            --data-urlencode "titles=$(echo "$files" | sed 's/[^|]*/File:&/g')" -o info.json
+          echo "=== imageinfo"; head -c 4000 info.json; echo
