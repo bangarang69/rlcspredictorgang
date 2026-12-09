@@ -179,7 +179,6 @@ odds:                         # bookmaker odds for upcoming matches from OddsPap
   monthly_request_budget: 230 # stop for the month after this many requests (the free plan allows 250)
   match_window_hours: 3       # an OddsPapi fixture matches a Liquipedia match starting within this many hours...
   min_name_similarity: 0.8    # ...with both team names this similar (1 = same after dropping "Team", "Esports"...)
-  value_min_edge: 0.05        # Stake odds check: "Worth it" needs model % x odds - 1 of at least this (a cushion for model error)
 logos:                        # team logos from Liquipedia next to team names (python -m src.ingest.logos)
   enabled: true
   height: 48                  # stored icon height in pixels (shown at 24 px, sharp on high-density screens)
