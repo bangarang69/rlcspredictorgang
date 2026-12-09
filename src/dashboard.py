@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import sqlite3
 import webbrowser
 from datetime import datetime, timezone
 from pathlib import Path
@@ -196,6 +197,16 @@ def about_facts(conn, cfg) -> dict:
             "offseason": cfg["elo"]["decay"]["offseason_regression"], "model": cfg["models"]["primary_model"]}
 
 
+def data_checked_at(conn) -> str | None:
+    """When the stats update last checked Liquipedia (src.clean.build_db); None for a database built before
+    this was recorded, and the page then falls back to the build time."""
+    try:
+        row = conn.execute("SELECT value FROM meta WHERE key = 'data_checked_at'").fetchone()
+    except sqlite3.OperationalError:     # no meta table yet
+        return None
+    return row[0] if row else None
+
+
 def build(cfg, conn) -> dict:
     current = table(conn, "SELECT * FROM pbi_team_ratings_current ORDER BY rank")
     upcoming = table(conn, """SELECT p.*, u.date_has_time FROM pbi_predictions_upcoming p
@@ -216,6 +227,7 @@ def build(cfg, conn) -> dict:
         matchups = None
     return {
         "built_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "stats_at": data_checked_at(conn),
         "ratings_as_of": current["ratings_as_of"].iloc[0] if len(current) else None,
         "settings": {"default_teams": dcfg["default_chart_teams"], "max_teams": dcfg["max_chart_teams"],
                      "form_days": cfg["powerbi"]["form_days"], "active_days": cfg["powerbi"]["active_days"], "smooth": dcfg["chart_smoothing_series"],

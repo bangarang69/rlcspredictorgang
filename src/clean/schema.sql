@@ -13,6 +13,7 @@ DROP TABLE IF EXISTS teams;
 DROP TABLE IF EXISTS player_aliases;
 DROP TABLE IF EXISTS players;
 DROP TABLE IF EXISTS data_issues;
+DROP TABLE IF EXISTS meta;
 
 CREATE TABLE events (
     event_id          TEXT PRIMARY KEY,      -- Liquipedia page title
@@ -185,3 +186,8 @@ CREATE INDEX idx_matches_event ON matches(event_id);
 CREATE INDEX idx_games_match ON games(match_id);
 CREATE INDEX idx_games_date ON games(date);
 CREATE INDEX idx_gp_player ON game_players(player_id);
+
+CREATE TABLE meta (                          -- facts about this build, e.g. when Liquipedia was last checked
+    key   TEXT PRIMARY KEY,
+    value TEXT
+);
