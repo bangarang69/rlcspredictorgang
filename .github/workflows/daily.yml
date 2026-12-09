@@ -79,10 +79,10 @@ jobs:
           ODDSPAPI_API_KEY: ${{ secrets.ODDSPAPI_API_KEY }}       # bookmaker odds for upcoming matches (optional)
         run: python -W ignore -m src.run_all --no-publish   # published below, with the latest layout from main
 
-      - name: Save the prediction log, match window and odds
+      - name: Save the prediction log, match window, odds and API usage
         if: steps.gate.outputs.run == 'true'
         run: |
-          git add data/prediction_log.csv data/match_window.json $(ls data/odds.json 2>/dev/null)
+          git add data/prediction_log.csv data/match_window.json $(ls data/odds.json data/api_usage.json 2>/dev/null)
           if ! git diff --cached --quiet; then
             git commit -m "Prediction log and match window $(date -u '+%F %H:%M') UTC"
             git pull --rebase --quiet

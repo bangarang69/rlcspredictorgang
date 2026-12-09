@@ -118,6 +118,14 @@ h3 { font-size: 15px; margin: 24px 0 4px; }
 .pulse { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); position: relative; flex: none; }
 .pulse::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: inherit; animation: pulse 2s ease-out infinite; }
 .pulse.stale { background: var(--warn); }
+.quota { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-left: auto; }
+.qbar { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-2); }
+.qbar .track { width: 90px; height: 8px; border-radius: 4px; background: var(--grid); overflow: hidden; flex: none; }
+.qbar .fill { display: block; height: 100%; border-radius: 4px; background: var(--ok); transition: width 0.4s; }
+.qbar .fill.low { background: var(--warn); }
+.qbar .fill.out { background: var(--bad); }
+.qbar .num { font-variant-numeric: tabular-nums; }
+.qbar .name { min-width: 64px; }
 @keyframes pulse { from { transform: scale(1); opacity: 0.7; } to { transform: scale(2.8); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .pulse::after { animation: none; } }
 .rings { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
@@ -615,6 +623,49 @@ function updatedLine() {
     el("span", {}, el("strong", { text: `Last updated ${ago}` }),
       document.createTextNode(D.ratings_as_of ? ` · latest result in the data: ${fmtDate(D.ratings_as_of)}` : "")));
   if (stale) box.append(el("span", { class: "small", text: " · Not updated recently: check python -m src.schedule_mac status" }));
+  const q = quotaBars();
+  if (q) box.append(q);
+}
+
+// Remaining API allowance, beside "Last updated". Recomputed every minute, so the bars refill on their own
+// when an allowance resets (OddsPapi: 00:00 UTC on the 1st; Liquipedia: a rolling hour).
+function quotaBar(name, left, total, title) {
+  const share = total > 0 ? Math.max(0, Math.min(1, left / total)) : 0;
+  return el("span", { class: "qbar", title, role: "meter", "aria-label": `${name} remaining`,
+                      "aria-valuemin": "0", "aria-valuemax": String(total), "aria-valuenow": String(left) },
+    el("span", { class: "name", text: name }),
+    el("span", { class: "track" }, el("span", { class: "fill" + (share <= 0.02 ? " out" : share < 0.2 ? " low" : ""),
+                                                 style: `width:${(share * 100).toFixed(1)}%` })),
+    el("span", { class: "num", text: `${left.toLocaleString()} / ${total.toLocaleString()}` }));
+}
+function quotaBars() {
+  const Q = D.quota;
+  if (!Q) return null;
+  const wrap = el("span", { class: "quota" }), now = new Date();
+  const o = Q.oddspapi;
+  if (o && o.has_key) {
+    const month = now.toISOString().slice(0, 7);
+    const used = o.month === month ? o.used : 0;          // a new month: OddsPapi has reset the count
+    const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+    const resets = next.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    wrap.append(quotaBar("OddsPapi", Math.max(0, o.limit - used), o.limit,
+      `OddsPapi requests left this month (resets ${resets}, 00:00 UTC). ` +
+      (o.from_account ? "Count from OddsPapi's account page" : "Count kept by the pipeline") +
+      (o.checked_at ? `, checked ${fmtDate(o.checked_at)}.` : ".") +
+      ` The pipeline stops at ${o.budget} to keep a cushion.`));
+  }
+  const l = Q.liquipedia;
+  if (l) {
+    const since = now.getTime() - 36e5;
+    let used = 0, parse = 0;
+    for (const [m, n, p] of l.minutes) if (Date.parse(m.replace("Z", ":00Z")) + 6e4 > since) { used += n; parse += p; }
+    wrap.append(quotaBar("Liquipedia", Math.max(0, l.per_hour - used), l.per_hour,
+      `Liquipedia requests left in the past hour. Liquipedia has no daily or monthly quota; its API terms cap ` +
+      `the pace at 1 request every 2 s (${l.per_hour.toLocaleString()} an hour) and 1 parse every 30 s ` +
+      `(${l.parse_per_hour} an hour; ${parse} used). The bar refills as the hour rolls on.` +
+      (l.last_run != null ? ` Last run sent ${l.last_run.toLocaleString()} requests.` : "")));
+  }
+  return wrap.childNodes.length ? wrap : null;
 }
 updatedLine(); setInterval(updatedLine, 60000);
 

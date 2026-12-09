@@ -24,8 +24,10 @@ class RateLimited(Exception):
 class RateLimiter:
     """Enforces a minimum gap between calls and an optional cap per rolling hour."""
 
-    def __init__(self, min_interval: float, hourly_limit: int | None = None):
+    def __init__(self, min_interval: float, hourly_limit: int | None = None, on_call=None):
+        """on_call: called once per request sent (e.g. to count usage for the page's quota bars)."""
         self.min_interval = min_interval
+        self.on_call = on_call
         self.hourly_limit = hourly_limit
         self.last_call = 0.0
         self.calls_last_hour: deque = deque()
@@ -47,6 +49,8 @@ class RateLimiter:
             time.sleep(self.min_interval - gap)
         self.last_call = time.time()
         self.calls_last_hour.append(self.last_call)
+        if self.on_call:
+            self.on_call()
 
 
 class CachedClient:
