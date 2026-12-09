@@ -233,21 +233,34 @@ def build(cfg, conn) -> dict:
     }
 
 
+def data_uri(path: Path) -> str:
+    mime = "image/svg+xml" if path.suffix == ".svg" else f"image/{path.suffix.lstrip('.').replace('jpg', 'jpeg')}"
+    return f"data:{mime};base64,{base64.b64encode(path.read_bytes()).decode('ascii')}"
+
+
 def logo_tag(cfg) -> str:
     """The header logo as an inline image, so the page stays a single file. Empty if the file is missing."""
     path = project_path(cfg["dashboard"]["logo"])
     if not path.exists():
         log.warning("dashboard: logo %s not found; header shows text only", path)
         return ""
-    mime = "image/svg+xml" if path.suffix == ".svg" else f"image/{path.suffix.lstrip('.').replace('jpg', 'jpeg')}"
-    data = base64.b64encode(path.read_bytes()).decode("ascii")
-    return f'<img class="logo" src="data:{mime};base64,{data}" alt="Rocket League">'
+    return f'<img class="logo" src="{data_uri(path)}" alt="Rocket League">'
+
+
+def favicon_tag(cfg) -> str:
+    """The browser tab icon, inlined like the logo. Empty if the file is missing."""
+    path = project_path(cfg["dashboard"].get("favicon", "assets/favicon.png"))
+    if not path.exists():
+        log.warning("dashboard: favicon %s not found; tab shows the browser default", path)
+        return ""
+    return f'<link rel="icon" href="{data_uri(path)}">'
 
 
 def write(cfg, data: dict) -> Path:
     blob = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")   # safe inside a <script> tag
     html = TEMPLATE.read_text(encoding="utf-8").replace("__DASHBOARD_DATA__", blob)
     html = html.replace("__LOGO_IMG__", logo_tag(cfg))
+    html = html.replace("__FAVICON__", favicon_tag(cfg))
     out = project_path(cfg["dashboard"]["output"])
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html, encoding="utf-8")
