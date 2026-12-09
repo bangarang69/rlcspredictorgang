@@ -1,0 +1,51 @@
+# One-off probe of the OddsPapi v4 API (free keys), to see real Rocket League data before writing the
+# integration. Runs once when this branch is pushed; saves the JSON replies (not the key) as an artifact.
+# About 4 of the free plan's 250 monthly requests. Delete this file and the branch afterwards.
+name: OddsPapi probe
+
+on:
+  push:
+    branches: [claude/oddspapi-probe]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      KEY: ${{ secrets.ODDSPAPI_API_KEY }}
+      BASE: https://api.oddspapi.io/v4
+    steps:
+      - name: Query OddsPapi
+        run: |
+          mkdir out
+          get() {   # get NAME PATH [param=value ...]: saves the reply and its HTTP status, never the key
+            name=$1 path=$2; shift 2
+            args=(); for p in "$@"; do args+=(--data-urlencode "$p"); done
+            code=$(curl -sS -m 60 -G "$BASE$path" --data-urlencode "apiKey=$KEY" "${args[@]}" \
+                   -D "out/$name.headers" -o "out/$name.json" -w '%{http_code}')
+            grep -iv 'set-cookie' "out/$name.headers" > "out/$name.h" && mv "out/$name.h" "out/$name.headers"
+            echo "$name: HTTP $code, $(wc -c < out/$name.json) bytes"
+          }
+          [ -n "$KEY" ] || { echo "ODDSPAPI_API_KEY secret is not set"; exit 1; }
+          get fixtures /fixtures sportId=59 from=$(date -u +%Y-%m-%dT%H:%M:%SZ) to=$(date -u -d '+9 days' +%Y-%m-%d)
+          get markets /markets sportId=59
+          read -r fid tid < <(python3 -c "
+          import json
+          d = json.load(open('out/fixtures.json'))
+          f = [x for x in d if isinstance(d, list) and x.get('hasOdds')] if isinstance(d, list) else []
+          print(f[0]['fixtureId'], f[0]['tournamentId']) if f else print('none none')
+          ")
+          echo "first fixture with odds: $fid (tournament $tid)"
+          if [ "$fid" != "none" ]; then
+            get odds /odds fixtureId=$fid
+            get odds_by_tournaments /odds-by-tournaments bookmaker=pinnacle tournamentIds=$tid
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oddspapi-probe
+          path: out/
+          retention-days: 3
