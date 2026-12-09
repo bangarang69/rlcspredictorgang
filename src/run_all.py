@@ -10,11 +10,13 @@ the dashboard still refreshes. Any later failure stops the run with a non-zero e
 from __future__ import annotations
 
 import argparse
+import sqlite3
+from contextlib import closing
 import subprocess
 import sys
 import time
 
-from src.common import PROJECT_ROOT, get_logger, load_config
+from src.common import PROJECT_ROOT, get_logger, load_config, project_path
 
 log = get_logger("run_all")
 
@@ -29,6 +31,18 @@ def step(name: str, args: list[str], required: bool = True) -> bool:
         log.error("Stopping: %s failed (exit code %s). See outputs/logs/pipeline.log", name, result.returncode)
         sys.exit(result.returncode or 1)
     return ok
+
+
+def has_holdout_predictions() -> bool:
+    """True if the database already holds the holdout predictions (written by src.models.evaluate).
+    The dashboard's Performance tab is built from them, and a fresh database (e.g. on GitHub Actions,
+    where data/rlcs.db is rebuilt from scratch on every run) does not have them."""
+    db = project_path(load_config()["paths"]["db"])
+    if not db.exists():
+        return False
+    with closing(sqlite3.connect(db)) as conn:
+        return conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'holdout_predictions'"
+                            ).fetchone() is not None
 
 
 def main():
@@ -56,6 +70,9 @@ def main():
     step("train models", ["src.models.train_models"])
     if args.evaluate or cfg["evaluate"]:
         step("evaluation", ["src.models.evaluate"])
+    elif not has_holdout_predictions():
+        # Needed for the dashboard's track record; optional so a failure here still refreshes the page.
+        step("evaluation (holdout predictions missing)", ["src.models.evaluate"], required=False)
     step("predict upcoming", ["src.predict"])
     step("Power BI tables", ["src.powerbi"])
     step("dashboard", ["src.dashboard"])
