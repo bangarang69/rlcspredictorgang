@@ -14,9 +14,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 
-from src.common import title_season, get_logger, load_config, project_path
+from dotenv import load_dotenv
+
+from src.common import PROJECT_ROOT, title_season, get_logger, load_config, project_path
 from src.ingest.http_client import CachedClient, RateLimiter
 
 log = get_logger("liquipedia")
@@ -28,6 +31,16 @@ def page_cache_name(title: str) -> str:
     return hashlib.md5(title.encode("utf-8")).hexdigest() + ".json"
 
 
+def user_agent(base: str) -> str:
+    """Liquipedia's API terms ask clients to give contact details. The email comes from LIQUIPEDIA_CONTACT
+    (.env locally, a repository secret on GitHub Actions) so it is sent to Liquipedia but never committed."""
+    load_dotenv(PROJECT_ROOT / ".env")
+    contact = os.getenv("LIQUIPEDIA_CONTACT", "").strip()
+    if not contact:
+        return base
+    return base[:-1] + f"; {contact})" if base.endswith(")") else f"{base} ({contact})"
+
+
 class Liquipedia:
     def __init__(self):
         config = load_config()
@@ -35,7 +48,7 @@ class Liquipedia:
         self.raw = project_path(config["paths"]["raw_dir"]) / "liquipedia"
         # Liquipedia rate-limits by IP (GitHub's runners share theirs): if it keeps refusing, stop and let
         # the run continue with cached data instead of retrying every request for ~10 minutes each.
-        self.client = CachedClient(self.cfg["api_url"], {"User-Agent": self.cfg["user_agent"],
+        self.client = CachedClient(self.cfg["api_url"], {"User-Agent": user_agent(self.cfg["user_agent"]),
                                                          "Accept-Encoding": "gzip"},
                                    max_retries=self.cfg.get("max_retries", 3), abort_on_rate_limit=True)
         self.limiter = RateLimiter(self.cfg["seconds_between_requests"])
