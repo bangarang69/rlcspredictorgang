@@ -164,7 +164,21 @@ dashboard:
   calibration_bins: 5         # favourite's chance 50-100% split into this many bins
   rows_per_page: 50           # match lists show this many rows, then "Show more"
   stale_after_hours: 36       # "last updated" turns amber after this long (a daily run was missed)
-  value_min_edge: 0.05        # Stake odds check: "Worth it" needs model % x odds - 1 of at least this (a cushion for model error)
+  value_min_edge: 0.05        # odds check: "Worth it" needs model % x odds - 1 of at least this (a cushion for model error)
+  my_bookmaker: "bet.gg"      # the book whose odds you type in on the Predictions tab (they override the market odds)
+odds:                         # bookmaker odds for upcoming matches from OddsPapi (python -m src.odds; key: ODDSPAPI_API_KEY)
+  enabled: true
+  file: "data/odds.json"      # last odds + requests used this month; committed by the GitHub Actions run
+  api_url: "https://api.oddspapi.io/v4"   # free keys work on v4 only
+  sport_id: 59                # ESport Rocket League
+  winner_market: 591          # "Winner" (series); outcomes 591 = first-listed team, 592 = second
+  bookmakers: ["pinnacle"]    # one extra request per bookmaker per refresh; Pinnacle is the sharpest market price
+  days_ahead: 7               # fixtures this far ahead
+  refresh_hours: 4            # at most one refresh this often...
+  only_within_hours: 48       # ...and only while an RLCS match starts within this many hours
+  monthly_request_budget: 230 # stop for the month after this many requests (the free plan allows 250)
+  match_window_hours: 3       # an OddsPapi fixture matches a Liquipedia match starting within this many hours...
+  min_name_similarity: 0.8    # ...with both team names this similar (1 = same after dropping "Team", "Esports"...)
 schedule:
   daily_time: "07:00"         # macOS: when launchd runs run_all (python -m src.schedule_mac install to apply)
   # GitHub Actions runs on its own clock: the cron line in .github/workflows/daily.yml (UTC)

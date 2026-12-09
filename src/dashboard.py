@@ -19,6 +19,7 @@ import numpy as np
 import pandas as pd
 
 from src.common import connect_db, get_logger, load_config, project_path
+from src.odds import load_state, match_odds
 from src.rating.run_elo import run_elo
 
 log = get_logger("dashboard")
@@ -198,6 +199,13 @@ def build(cfg, conn) -> dict:
     upcoming = table(conn, """SELECT p.*, u.date_has_time FROM pbi_predictions_upcoming p
                               LEFT JOIN upcoming_matches u USING(match_id) ORDER BY p.date""")
     dcfg = cfg["dashboard"]
+    upcoming_rows = records(upcoming)
+    odds_state = load_state(project_path(cfg["odds"]["file"]))
+    market = match_odds(upcoming_rows, odds_state, cfg)
+    for u in upcoming_rows:
+        u["market"] = market.get(u["match_id"], [])
+    if upcoming_rows:
+        log.info("dashboard: market odds for %s of %s upcoming matches", len(market), len(upcoming_rows))
     players, player_history = player_data(conn, cfg)
     from src.predict.predict import matchup_table
     try:
@@ -210,12 +218,13 @@ def build(cfg, conn) -> dict:
         "settings": {"default_teams": dcfg["default_chart_teams"], "max_teams": dcfg["max_chart_teams"],
                      "form_days": cfg["powerbi"]["form_days"], "active_days": cfg["powerbi"]["active_days"], "smooth": dcfg["chart_smoothing_series"],
                      "stale_hours": dcfg["stale_after_hours"], "page_rows": dcfg["rows_per_page"],
-                     "default_best_of": cfg["predict"]["default_best_of"], "value_min_edge": dcfg["value_min_edge"]},
+                     "default_best_of": cfg["predict"]["default_best_of"], "value_min_edge": dcfg["value_min_edge"],
+                     "my_bookmaker": dcfg["my_bookmaker"], "odds_fetched_at": odds_state.get("fetched_at")},
         "teams": records(current.drop(columns=["ratings_as_of"])) if len(current) else [],
         "history": team_history(conn, current, dcfg["chart_smoothing_series"]) if len(current) else {},
         "players": players,
         "player_history": player_history,
-        "upcoming": records(upcoming),
+        "upcoming": upcoming_rows,
         "matches": match_history(conn, cfg),
         "matchups": matchups,
         "about": about_facts(conn, cfg),

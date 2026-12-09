@@ -96,7 +96,7 @@ svg .endlabel { fill: var(--ink-2); font-size: 12px; }
 .tip .row strong { font-variant-numeric: tabular-nums; min-width: 44px; }
 .tip .row span:last-child { color: var(--ink-2); }
 details summary { cursor: pointer; color: var(--ink-2); margin-top: 8px; }
-.good { color: var(--good); } .bad { color: var(--bad); }
+.good { color: var(--good); } .bad { color: var(--bad); } .muted { color: var(--muted); }
 footer { margin-top: 36px; color: var(--muted); font-size: 12px; }
 footer a { color: var(--ink-2); }
 /* pages */
@@ -710,43 +710,75 @@ function drawCalibration() {
 }
 
 // ---------------- Predictions ----------------
-// Stake odds: you type the decimal odds Stake offers for the series winner; the page compares them with the model.
+// Odds check. Market odds (OddsPapi, refreshed by the daily run) show on every card; the odds you type for your own
+// bookmaker (settings.my_bookmaker) override them. Both are compared with the model.
 // Expected value of a 1-unit bet = p * odds - 1 (win: profit odds - 1 with chance p; lose: -1 with chance 1 - p).
+function valueOf(p, o) {
+  const ev = p * o - 1, minEdge = D.settings.value_min_edge;
+  return { ev, verdict: ev >= minEdge ? ["good", "Worth it"] : ev > 0 ? ["", "Marginal"] : ["bad", "Not worth it"] };
+}
+const evText = (ev) => `${ev >= 0 ? "+" : ""}${(100 * ev).toFixed(1)}%`;
+function oddsAge(t) {
+  if (!t) return "";
+  const h = (Date.now() - new Date(t)) / 36e5;
+  return h < 1 ? "updated under an hour ago" : h < 48 ? `updated ${Math.round(h)} h ago` : `updated ${Math.round(h / 24)} days ago`;
+}
 function stakeOdds(m) {
+  const BOOK = D.settings.my_bookmaker || "my bookmaker";
   const key = "rlcs.odds." + m.match_id, saved = store.get(key, {});
+  const mk = (m.market || [])[0];      // first configured bookmaker (config.yaml odds.bookmakers)
   const sides = [[m.team_a_id, m.p_a_series], [m.team_b_id, 1 - m.p_a_series]];
   const inputs = sides.map(([team], i) => el("input", { type: "number", min: "1.01", step: "0.01", inputmode: "decimal",
-    placeholder: "e.g. 1.85", value: saved[i] ?? "", "aria-label": `Stake decimal odds for ${team}` }));
+    placeholder: mk ? `${mk.name} ${(i ? mk.odds_b : mk.odds_a).toFixed(2)}` : "e.g. 1.85", value: saved[i] ?? "",
+    "aria-label": `${BOOK} decimal odds for ${team}` }));
   const out = el("div", { class: "oddsout", "aria-live": "polite" });
+  const summary = el("div", { class: "small num" });
   const form = el("div", { class: "oddsform", hidden: "" },
     ...sides.map(([team], i) => el("label", { class: "oddsin" }, el("span", { class: "small", text: team }), inputs[i])), out);
   const toggle = el("button", { class: "linkbtn", "aria-expanded": "false" });
-  const label = () => toggle.textContent = form.hidden ? (saved[0] || saved[1] ? "Show Stake odds" : "Enter Stake odds") : "Hide Stake odds";
+  const label = () => toggle.textContent = form.hidden
+    ? (saved[0] || saved[1] ? `Show ${BOOK} odds` : mk ? `Details · enter ${BOOK} odds` : `Enter ${BOOK} odds`) : "Hide";
   toggle.addEventListener("click", () => { form.hidden = !form.hidden; toggle.setAttribute("aria-expanded", String(!form.hidden)); label(); if (!form.hidden) inputs[0].focus(); });
 
   const draw = () => {
-    const odds = inputs.map((x) => { const v = parseFloat(x.value); return v > 1 ? v : null; });
-    store.set(key, odds); saved[0] = odds[0]; saved[1] = odds[1];
+    const typed = inputs.map((x) => { const v = parseFloat(x.value); return v > 1 ? v : null; });
+    store.set(key, typed); saved[0] = typed[0]; saved[1] = typed[1];
+    const mine = typed[0] || typed[1];
+    const odds = mine ? typed : mk ? [mk.odds_a, mk.odds_b] : [null, null];
+    const src = mine ? BOOK : mk ? mk.name : BOOK;
+
+    // One-line summary on the card: the better of the two sides at the odds in use.
+    summary.replaceChildren();
+    const best = sides.map(([team, p], i) => odds[i] ? { team, o: odds[i], ...valueOf(p, odds[i]) } : null)
+      .filter(Boolean).sort((x, y) => y.ev - x.ev)[0];
+    if (best) {
+      summary.append(el("span", { text: mine ? `${BOOK} (yours): ` : `${mk.name}: ` }),
+        el("span", { text: sides.map(([t], i) => odds[i] ? `${t} ${odds[i].toFixed(2)}` : null).filter(Boolean).join(" · ") + " → " }),
+        el("strong", { class: best.verdict[0], text: `${best.team} ${best.verdict[1].toLowerCase()} (${evText(best.ev)})` }),
+        el("span", { class: "muted", text: !mine && mk.changed_at ? ` · ${oddsAge(mk.changed_at)}` : "" }));
+    }
+
     out.replaceChildren();
-    if (!odds[0] && !odds[1]) { out.append(el("div", { class: "small", text: "Type Stake's decimal odds for the series winner (one or both teams)." })); return; }
-    const book = odds[0] && odds[1] ? 1 / odds[0] + 1 / odds[1] : null;   // over 1 = Stake's margin
+    if (!odds[0] && !odds[1]) { out.append(el("div", { class: "small", text: `Type ${BOOK}'s decimal odds for the series winner (one or both teams).` })); return; }
+    const book = odds[0] && odds[1] ? 1 / odds[0] + 1 / odds[1] : null;   // over 1 = the bookmaker's margin
     sides.forEach(([team, p], i) => {
       const o = odds[i]; if (!o) return;
-      const ev = p * o - 1, minEdge = D.settings.value_min_edge;
-      const verdict = ev >= minEdge ? ["good", "Worth it"] : ev > 0 ? ["", "Marginal"] : ["bad", "Not worth it"];
+      const { ev, verdict } = valueOf(p, o);
       out.append(el("div", { class: "oddsrow" },
         el("div", { class: "oddshead" }, el("strong", { text: `${team} @ ${o.toFixed(2)}` }),
-          el("strong", { class: "nowrap " + verdict[0], text: `${verdict[1]} (${ev >= 0 ? "+" : ""}${(100 * ev).toFixed(1)}%)` })),
-        el("div", { class: "small num" , text: `Stake ${pct(1 / o, 1)}` + (book ? ` · fair ${pct(1 / o / book, 1)}` : "") +
+          el("strong", { class: "nowrap " + verdict[0], text: `${verdict[1]} (${evText(ev)})` })),
+        el("div", { class: "small num" , text: `${src} ${pct(1 / o, 1)}` + (book ? ` · fair ${pct(1 / o / book, 1)}` : "") +
           ` · model ${pct(p, 1)} · expected return = ${pct(p, 1)} × ${o.toFixed(2)} − 1` })));
     });
     out.append(
-      el("div", { class: "small", text: (book ? `Stake's margin on this market: ${pct(book - 1, 1)}. ` : "") +
-        `Stake % is 1 ÷ odds; fair % removes Stake's margin. "Worth it" needs an expected return of at least +${pct(D.settings.value_min_edge)} (config.yaml), a cushion for model error. Saved in this browser only.` }));
+      el("div", { class: "small", text: (book ? `${src}'s margin on this market: ${pct(book - 1, 1)}. ` : "") +
+        (mine ? `Your ${BOOK} odds are saved in this browser only; clear them to go back to ${mk ? mk.name + "'s" : "the market"} odds. `
+              : `${mk.name}'s odds come from OddsPapi (${oddsAge(mk.changed_at)}); ${BOOK}'s can differ, so type them in before betting. `) +
+        `${src} % is 1 ÷ odds; fair % removes the margin. "Worth it" needs an expected return of at least +${pct(D.settings.value_min_edge)} (config.yaml), a cushion for model error.` }));
   };
   inputs.forEach((x) => x.addEventListener("input", draw));
   draw(); label();
-  return el("div", { class: "stake" }, toggle, form);
+  return el("div", { class: "stake" }, summary, toggle, form);
 }
 
 (function upcoming() {

@@ -125,7 +125,7 @@ browser, offline. Reload it after a run to see new numbers. The header logo is `
 | Tab | Shows |
 |---|---|
 | Performance | when the data was last updated (the dot turns amber if a daily run was missed), series and game accuracy on every match predicted without seeing the result, the full track record, and a calibration chart |
-| Predictions | upcoming matches with the predicted winner, and a predictor for any two active teams (best-of, LAN, playoffs, international). Each upcoming match has **Enter Stake odds**: type Stake's decimal odds for the series winner and it shows Stake's implied chance (with and without its margin), the model's chance, and the expected return `model % × odds − 1`; "Worth it" needs at least `dashboard.value_min_edge` (5%). Odds are saved in your browser only |
+| Predictions | upcoming matches with the predicted winner, and a predictor for any two active teams (best-of, LAN, playoffs, international). Each upcoming match shows Pinnacle's series-winner odds (from OddsPapi, see below) and whether either side is worth a bet at them. **Enter bet.gg odds** (`dashboard.my_bookmaker`) to check your own bookmaker's odds instead: it shows the implied chance (with and without the margin), the model's chance, and the expected return `model % × odds − 1`; "Worth it" needs at least `dashboard.value_min_edge` (5%). Typed odds are saved in your browser only |
 | Teams | a profile for any team (search, or click a team name anywhere): rating and rank, current roster with player ratings, rating chart, upcoming matches, results by season with the model's pick, head-to-head against every opponent |
 | Match history | every finished series since 2021-22 with game scores; from the holdout season on, the model's pre-match pick |
 | Player/Team trends | rating history for teams or players (switch with the slicer), with rankings |
@@ -136,6 +136,15 @@ every prediction the daily run logged before a match. The any-matchup predictor 
 precomputes every pair of active teams with the production model (`matchup_table` in `src/predict/predict.py`), and
 the page adds the match settings. A test checks it gives the same numbers as `python -m src.predict --team-a ...`.
 Settings are under `dashboard:` in config.yaml; the page layout is `src/dashboard_template.html`.
+
+### Bookmaker odds (OddsPapi)
+`python -m src.odds` (part of `run_all`) fetches series-winner odds for upcoming Rocket League matches from
+[OddsPapi](https://oddspapi.io) into `data/odds.json`, and the dashboard matches them to Liquipedia's upcoming matches by
+start time and team names. It needs a free OddsPapi key in `ODDSPAPI_API_KEY` (`.env`, or the repository secret on
+GitHub Actions); without one it does nothing. The free plan allows 250 requests a month, so a refresh (about 2 requests)
+runs at most every 4 hours and only while an RLCS match is within 48 hours, and stops for the month at 230 requests,
+counted in `data/odds.json`. Settings are under `odds:` in config.yaml (`bookmakers` adds books, one request each).
+`python -m src.odds --force` refreshes now.
 
 ### Website (GitHub + Vercel)
 The dashboard can also be a public website. The code lives on the repo's `main` branch; the page is pushed to
