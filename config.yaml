@@ -177,6 +177,7 @@ odds:                         # bookmaker odds for upcoming matches from OddsPap
   refresh_hours: 4            # at most one refresh this often...
   only_within_hours: 48       # ...and only while an RLCS match starts within this many hours
   monthly_request_budget: 230 # stop for the month after this many requests (the free plan allows 250)
+  plan_requests_per_month: 250  # quota bar's full length if OddsPapi's /account does not say (free plan; resets 00:00 UTC on the 1st)
   match_window_hours: 3       # an OddsPapi fixture matches a Liquipedia match starting within this many hours...
   min_name_similarity: 0.8    # ...with both team names this similar (1 = same after dropping "Team", "Esports"...)
 logos:                        # team logos from Liquipedia next to team names (python -m src.ingest.logos)

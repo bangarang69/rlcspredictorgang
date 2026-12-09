@@ -20,6 +20,7 @@ import re
 from dotenv import load_dotenv
 
 from src.common import PROJECT_ROOT, title_season, get_logger, load_config, project_path
+from src.api_usage import liquipedia_counter
 from src.ingest.http_client import CachedClient, RateLimiter
 
 log = get_logger("liquipedia")
@@ -51,8 +52,9 @@ class Liquipedia:
         self.client = CachedClient(self.cfg["api_url"], {"User-Agent": user_agent(self.cfg["user_agent"]),
                                                          "Accept-Encoding": "gzip"},
                                    max_retries=self.cfg.get("max_retries", 3), abort_on_rate_limit=True)
-        self.limiter = RateLimiter(self.cfg["seconds_between_requests"])
-        self.parse_limiter = RateLimiter(self.cfg["seconds_between_parse_requests"])
+        count = liquipedia_counter()      # for the Liquipedia quota bar on the page (src.api_usage)
+        self.limiter = RateLimiter(self.cfg["seconds_between_requests"], on_call=count)
+        self.parse_limiter = RateLimiter(self.cfg["seconds_between_parse_requests"], on_call=lambda: count(parse=True))
 
     def _query(self, params: dict, cache_name: str, refresh: bool = True, limiter=None) -> dict | None:
         params = {**params, "format": "json", "formatversion": "2"}

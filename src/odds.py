@@ -6,8 +6,10 @@
 The free plan allows 250 requests a month and has no live odds, so a refresh is careful with requests:
 one to list the next days' Rocket League fixtures, then one per bookmaker for the series-winner odds of
 every tournament that has them. It only refreshes when an RLCS match is coming up, at most every
-odds.refresh_hours, and never past odds.monthly_request_budget (counted in data/odds.json, since
-OddsPapi does not report what is left). Settings are under odds: in config.yaml.
+odds.refresh_hours, and never past odds.monthly_request_budget. Every run also asks OddsPapi's /account
+endpoint (free: it never counts against the quota) how many requests the key has used this month, which
+the page shows as the OddsPapi quota bar; if that fails, the count kept in data/odds.json is used.
+The free quota resets at 00:00 UTC on the 1st of each month. Settings are under odds: in config.yaml.
 
 The key is read from ODDSPAPI_API_KEY (.env locally, a repository secret on GitHub Actions). Without one
 the step does nothing and the page shows no market odds. Free keys work with OddsPapi's v4 API, which
@@ -64,6 +66,39 @@ class Budget:
 
     def left(self) -> int:
         return self.limit - self.used
+
+
+def find_key(data, name):
+    """The first value under key `name` anywhere in a JSON response (the /account layout is not pinned down)."""
+    if isinstance(data, dict):
+        if name in data:
+            return data[name]
+        data = list(data.values())
+    if isinstance(data, list):
+        for v in data:
+            found = find_key(v, name)
+            if found is not None:
+                return found
+    return None
+
+
+def account(cfg: dict, key: str, now: datetime) -> dict | None:
+    """Plan allowance and requests used this period, from /account. Unmetered, so safe to call every run."""
+    try:
+        r = requests.get(cfg["odds"]["api_url"].rstrip("/") + "/account", params={"apiKey": key}, timeout=30)
+        data = r.json() if r.status_code == 200 else None
+    except (requests.RequestException, ValueError) as e:
+        log.warning("OddsPapi /account: %s", type(e).__name__)
+        return None
+    if data is None:
+        log.warning("OddsPapi /account: HTTP %s", r.status_code)
+        return None
+    limit, count = find_key(data, "request_limit"), find_key(data, "request_count")
+    if not isinstance(count, int):
+        log.warning("OddsPapi /account: no request_count in the answer (keys: %s)", list(data)[:10])
+        return None
+    return {"request_limit": limit if isinstance(limit, int) else None, "request_count": count,
+            "month": now.strftime("%Y-%m"), "checked_at": iso(now)}
 
 
 def upcoming_soon(cfg: dict, now: datetime) -> bool:
@@ -147,6 +182,11 @@ def fetch(cfg: dict, key: str, budget: Budget, now: datetime) -> list[dict] | No
     return [f for f in out.values() if f["odds"]]
 
 
+def save(path, state: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(state, indent=1) + "\n", encoding="utf-8")
+
+
 def refresh(force: bool = False) -> None:
     cfg = load_config()
     ocfg = cfg["odds"]
@@ -161,17 +201,26 @@ def refresh(force: bool = False) -> None:
     path = project_path(ocfg["file"])
     state, now = load_state(path), now_utc()
     budget = Budget(state, ocfg["monthly_request_budget"], now)
+    acct = account(cfg, key, now)
+    if acct:
+        state["account"] = acct
+        budget.used = max(budget.used, acct["request_count"])   # OddsPapi's own count wins
     go, why = due(cfg, state, budget, now, force)
     if not go:
         log.info("Odds: not refreshed: %s", why)
+        if acct:
+            save(path, state)
         return
     before = budget.used
     matches = fetch(cfg, key, budget, now)
+    if acct:
+        acct2 = account(cfg, key, now_utc())
+        if acct2:
+            state["account"] = acct2
     state.update({"month": budget.month, "requests_used": budget.used})
     if matches is not None:
         state.update({"fetched_at": iso(now), "matches": matches})
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(state, indent=1) + "\n", encoding="utf-8")
+    save(path, state)
     log.info("Odds: %s fixtures with odds (%s requests; %s/%s used in %s)",
              "failed" if matches is None else len(matches), budget.used - before, budget.used, budget.limit, budget.month)
 
