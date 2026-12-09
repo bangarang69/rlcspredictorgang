@@ -144,7 +144,7 @@ a separate `site` branch that holds only `index.html` and is replaced by one new
 
 - Publish by hand: `python -m src.publish` (needs a `git remote` named `origin` you can push to).
 - Publish every daily run: set `publish.enabled: true` in config.yaml. A failed push is logged and does not fail the run.
-- Vercel project settings: Framework Preset "Other", no build command, Production Branch `site`.
+- Vercel: Production Branch `site` (Settings → Environments → Production → Branch Tracking). The published `vercel.json` makes it a static page whatever the framework preset says.
 - Only the page is published. The data (`data/`), models, logs and `.env` stay on your computer (see `.gitignore`).
 
 ### Power BI tables

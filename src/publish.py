@@ -2,7 +2,7 @@
 
     python -m src.publish            # push outputs/dashboard.html as index.html to the site branch
 
-The site branch holds only the page (index.html) and is replaced by a single new commit every
+The site branch holds only the page (index.html, plus vercel.json saying it is a static page) and is replaced by a single new commit every
 time, so a 2-3 MB page a day does not pile up in the repo's history. The code lives on main,
 which this never touches: nothing in your working folder changes.
 Vercel's production branch is set to the site branch (see README, "Website").
@@ -15,6 +15,9 @@ import sys
 from src.common import PROJECT_ROOT, get_logger, load_config, project_path
 
 log = get_logger("publish")
+
+# Served as a plain static page: no framework, no build step (overrides a Python/Node preset on the Vercel project).
+VERCEL_SETTINGS = '{\n  "framework": null,\n  "buildCommand": null,\n  "installCommand": null\n}\n'
 
 
 def git(*args: str, data: bytes | None = None) -> str:
@@ -31,7 +34,8 @@ def publish(cfg: dict) -> None:
         raise SystemExit(f"{page} not found: run python -m src.dashboard first")
     # Build the commit from git objects directly: no checkout, no change to the working folder.
     blob = git("hash-object", "-w", str(page))
-    tree = git("mktree", data=f"100644 blob {blob}\tindex.html\n".encode())
+    settings = git("hash-object", "-w", "--stdin", data=VERCEL_SETTINGS.encode())
+    tree = git("mktree", data=f"100644 blob {blob}\tindex.html\n100644 blob {settings}\tvercel.json\n".encode())
     remote_ref = f"refs/heads/{pcfg['branch']}"
     try:   # skip the push if the live page is already identical
         if git("rev-parse", f"{pcfg['remote']}/{pcfg['branch']}^{{tree}}") == tree:
