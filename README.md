@@ -148,12 +148,15 @@ a separate `site` branch that holds only `index.html` and is replaced by one new
 - Only the page is published. The data (`data/`), models, logs and `.env` stay on your computer (see `.gitignore`).
 
 ### Daily run on GitHub Actions (no computer needed)
-`.github/workflows/daily.yml` runs `python -m src.run_all` on GitHub's servers every day at 13:00 UTC (07:00 US
-Central; change the `cron` line to move it) and publishes the website, so your own computer can be off.
+`.github/workflows/daily.yml` runs `python -m src.run_all` on GitHub's servers and publishes the website, so your
+own computer can be off. It wakes every 30 minutes and does the full update (about 8 minutes) only while an RLCS event
+is on, when a known match starts within a few hours, or once a day at 13:00 UTC; otherwise it stops after a few
+seconds (`src/match_window.py`, settings under `server:` in config.yaml). The repo is public, so Actions minutes are free.
+For a refresh right now, use the "Run workflow" button (it always does the full update).
 - The ballchasing key is the repo secret `BALLCHASING_API_KEY` (Settings → Secrets and variables → Actions).
 - The downloaded data (`data/raw`, about 1 GB) is kept in the GitHub Actions cache between runs. If the cache is
-  ever gone (GitHub drops entries unused for 7 days), the run restores the copy attached to the `data-seed` release.
-- After each run the prediction log (`data/prediction_log.csv`) is committed to `main`: `git pull` to get it locally.
+  ever gone (GitHub drops entries unused for 7 days), the next run downloads everything again, which takes hours.
+- After each run the prediction log and `data/match_window.json` are committed to `main`: `git pull` to get them locally.
 - Run it by hand: Actions tab → "Daily update" → "Run workflow". The run log is kept as an artifact for 14 days.
 - Use either this or the Mac/Windows schedule, not both: two machines publishing would overwrite each other.
   (`python -m src.schedule_mac uninstall` removes the Mac job.)

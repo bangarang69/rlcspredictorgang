@@ -175,3 +175,9 @@ publish:
   enabled: true               # true: every run pushes the dashboard to GitHub for the website (python -m src.publish)
   remote: "origin"            # the GitHub remote
   branch: "site"              # Vercel's production branch; holds only index.html, replaced on every publish
+server:                       # GitHub Actions wakes up every 30 minutes; these decide when it does the full update
+  match_window_file: "data/match_window.json"   # event dates + scheduled match times, saved after every run
+  daily_run_utc_hour: 13      # always run once a day at this hour (UTC), to discover new events
+  hours_before_event: 6       # start refreshing this long before an event's first day
+  hours_after_event: 6        # and keep going this long after its last day ends
+  hours_before_match: 3       # also refresh when a known match starts within this many hours

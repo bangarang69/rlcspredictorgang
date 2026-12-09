@@ -59,6 +59,7 @@ def main():
     step("predict upcoming", ["src.predict"])
     step("Power BI tables", ["src.powerbi"])
     step("dashboard", ["src.dashboard"])
+    step("match window", ["src.match_window", "--write"], required=False)   # tells the server when to refresh
     if load_config()["publish"]["enabled"]:
         # Optional: a network or GitHub problem should not fail the run; the page is still built locally.
         step("publish website", ["src.publish"], required=False)

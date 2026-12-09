@@ -1,12 +1,13 @@
-# Daily pipeline on GitHub's servers, so the website updates without your Mac.
-# Same steps as the Mac's launchd job (python -m src.run_all); publishing pushes the page to the
-# site branch, which Vercel deploys. See README, "Daily run on GitHub Actions".
+# The pipeline on GitHub's servers, so the website updates without your Mac.
+# Wakes every 30 minutes; does the full update (python -m src.run_all, ~8 min) only while an RLCS event is on,
+# when a match is coming up, or once a day (src/match_window.py, settings under server: in config.yaml).
+# Publishing pushes the page to the site branch, which Vercel deploys. See README, "Daily run on GitHub Actions".
 name: Daily update
 
 on:
   schedule:
-    - cron: "0 13 * * *"      # 13:00 UTC = 07:00 US Central (GitHub schedules can start a few minutes late)
-  workflow_dispatch:          # "Run workflow" button on the Actions tab
+    - cron: "0,30 * * * *"    # every 30 minutes (GitHub often starts scheduled runs 5-15 minutes late)
+  workflow_dispatch:          # "Run workflow" button on the Actions tab: always does the full update
 
 concurrency:
   group: daily-update         # never two runs at once
@@ -32,12 +33,21 @@ jobs:
           cache: pip
           cache-dependency-path: requirements-lock.txt
 
+      - name: Is a refresh needed?
+        id: gate
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          pip install --quiet "$(grep -i '^pyyaml==' requirements-lock.txt)"
+          python -m src.match_window --check
+
       - name: Install packages
+        if: steps.gate.outputs.run == 'true'
         run: pip install -r requirements-lock.txt
 
       # The downloaded Liquipedia/ballchasing data (~1 GB) is kept between runs in GitHub's cache,
       # so each run only fetches what is new. A new cache entry is saved after every run.
       - name: Restore downloaded data
+        if: steps.gate.outputs.run == 'true'
         id: cache
         uses: actions/cache/restore@v4
         with:
@@ -46,7 +56,8 @@ jobs:
           restore-keys: raw-
 
       - name: Restore from the seed release (cache missing)
-        if: steps.cache.outputs.cache-matched-key == ''
+        if: steps.gate.outputs.run == 'true' && steps.cache.outputs.cache-matched-key == ''
+        continue-on-error: true   # no seed release: the pipeline downloads everything again (slow, but works)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -54,33 +65,36 @@ jobs:
           tar -xzf "/tmp/$SEED_FILE" -C data
 
       - name: Git identity (Vercel's Hobby plan only deploys commits by the account owner)
+        if: steps.gate.outputs.run == 'true'
         run: |
           git config user.name "bangarang69"
           git config user.email "bangarang69@users.noreply.github.com"
 
       - name: Run the pipeline
+        if: steps.gate.outputs.run == 'true'
         env:
           BALLCHASING_API_KEY: ${{ secrets.BALLCHASING_API_KEY }}
         run: python -W ignore -m src.run_all
 
-      - name: Save the prediction log
+      - name: Save the prediction log and match window
+        if: steps.gate.outputs.run == 'true'
         run: |
-          git add data/prediction_log.csv
+          git add data/prediction_log.csv data/match_window.json
           if ! git diff --cached --quiet; then
-            git commit -m "Prediction log $(date -u +%F)"
+            git commit -m "Prediction log and match window $(date -u '+%F %H:%M') UTC"
             git pull --rebase --quiet
             git push
           fi
 
       - name: Save downloaded data
-        if: always() && hashFiles('data/raw/liquipedia/team_codes.json') != ''
+        if: always() && steps.gate.outputs.run == 'true' && hashFiles('data/raw/liquipedia/team_codes.json') != ''
         uses: actions/cache/save@v4
         with:
           path: data/raw
           key: raw-${{ github.run_id }}
 
       - name: Keep the run log
-        if: always()
+        if: always() && steps.gate.outputs.run == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: pipeline-log
