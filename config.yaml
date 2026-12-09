@@ -1,0 +1,176 @@
+# All tunable parameters live here. Later phases add rating/model sections.
+
+date_range:
+  start: "2021-10-01"    # RLCS 2021-22 onward (first season with ballchasing lineups)
+  end: null              # null = today
+
+sources:
+  liquipedia:
+    api_url: "https://liquipedia.net/rocketleague/api.php"
+    # Liquipedia's API terms ask for a descriptive User-Agent, ideally with contact info
+    # (e.g. a GitHub repo URL or an email). Add yours inside the brackets if you like.
+    user_agent: "rlcs-predictor/0.1 (personal RLCS research project)"
+    seconds_between_requests: 2.5     # terms: max 1 request per 2s
+    seconds_between_parse_requests: 31  # terms: max 1 parse/expandtemplates per 30s
+    # Liquipedia tier numbers: 1 = S-Tier (Majors, Worlds), 2 = A-Tier (RLCS regionals / open qualifiers)
+    tiers: [1, 2]
+    series_root: "Rocket League Championship Series"
+    seasons: ["2021-22", "2022-23", "2024", "2025", "2026"]
+    # Page-title segments that never hold matches; skipped to save API calls.
+    skip_title_parts: ["Rankings", "Statistics", "Additional Content", "Broadcast Talent"]
+
+  ballchasing:
+    api_url: "https://ballchasing.com/api"
+    # Steam ID of the "RLCS Referee" uploader (verified by the probe).
+    rlcs_uploader_id: "76561199225615730"
+    # Top-level season groups made by RLCS Referee. Ingest walks these trees
+    # (season > event > region > stage > series > games), because the uploader also
+    # posts non-RLCS replays, so filtering on uploader alone is not enough.
+    rlcs_season_groups:
+      "2021-22": "rlcs-21-22-jl7xcwxrpc"
+      "2022-23": "rlcs-22-23-jjc408bdu4"
+      "2024": "rlcs-2024-jsvrszynst"
+      "2025": "rlcs-2025-7ielfd7uhx"
+      "2026": "rlcs-2026-d3chsz8nje"
+    list_uploads_from: "2021-09-01"   # earliest upload month to list (RLCS 2021-22 starts Oct 2021)
+    seconds_between_requests: 0.6     # free tier: 2 calls/sec
+    # Free-tier hourly caps (from the API docs): list endpoints 500/hour, replay detail 1000/hour.
+    hourly_limit_list: 500
+    hourly_limit_replay_detail: 1000
+    max_retries: 5
+    backoff_base_seconds: 2
+
+paths:
+  raw_dir: "data/raw"
+  db: "data/rlcs.db"
+  outputs_dir: "outputs"
+
+build:
+  # When a Liquipedia match has no ballchasing link, look for a ballchasing series with the
+  # same game scores within this many days of the Liquipedia date.
+  link_window_days: 1
+  modes: ["3v3"]          # skip 1v1 / 2v2 / 4v4 events
+  # A game split over several replays (crash/remake): the partial replays are shorter than this.
+  max_partial_replay_seconds: 180
+  # Replays of the same two teams in one folder more than this many hours apart are separate series.
+  series_gap_hours: 3
+  # Unplayed Liquipedia matches count as upcoming if scheduled no more than this many hours ago.
+  upcoming_grace_hours: 12
+
+# ---------------- Phase 2: player Elo ----------------
+# Values below were tuned by `python -m src.rating.tune_elo` (2026-11-11; game log loss on
+# 2022-23..2025 went 0.6224 -> 0.6160). Every trial is in outputs/elo_tuning.csv.
+elo:
+  scale: 400                  # rating gap that means 10:1 odds (standard Elo)
+  initial_rating: 1500        # within-region rating a player regresses toward
+  new_player_offset: -200     # a player's first rating = initial + this (newcomers are usually weaker)
+  use_listed_rosters: true    # use Liquipedia's listed starting 3 for games without a replay
+  k_base: 12                  # points the team average moves for a 1-goal regulation upset of 50/50 odds
+  tier_k_multiplier: {1: 1.0, 2: 1.2}   # Liquipedia tier -> K multiplier
+  lan_k_multiplier: 1.0       # K multiplier for LAN games
+  provisional:                # new players move faster until they have this many games
+    games: 100
+    k_multiplier: 6.0         # at 0 games; shrinks linearly to 1.0 at `games`
+  margin:                     # margin-of-victory multiplier, 1.0 = a 1-goal regulation win
+    enabled: true
+    max_goal_diff: 5          # cap, so a 7-0 is not worth more than a 5-0
+    overtime_weight: 0.6      # an OT win counts this much of a 1-goal regulation win
+    autocorr_a: 2.2           # autocorrelation correction (FiveThirtyEight form):
+    autocorr_b: 0.001         #   mult *= a / (a + b * winner's rating edge)
+  decay:
+    offseason_regression: 0.2       # share of distance to initial_rating removed per new season
+    inactivity_grace_days: 120
+    inactivity_regression_per_30d: 0.03   # extra regression per 30 days idle beyond the grace period
+  regions:
+    # Ratings are within-region; a player's strength = rating + their region's offset.
+    # Offsets move only in cross-region games. This share of the update goes to the region offset
+    # (moving every player in that region), the rest to the players who played.
+    international_share: 0.25
+    prior_scale: 3.0                # multiplies the prior offsets below (tuned; 0 = no priors)
+    prior_offsets: {EU: 0, NA: -10, SAM: -60, MENA: -60, OCE: -80, APAC: -150, APAC-N: -150, APAC-S: -150, SSA: -200}
+  evaluation:
+    burn_in_seasons: ["2021-22"]                  # ratings warm up; not scored
+    tune_seasons: ["2022-23", "2024", "2025"]     # scored when tuning
+    holdout_seasons: ["2026"]                     # never used for tuning (Phase 4 final test)
+  tuning:
+    rounds: 3                 # coordinate-descent passes over the search space
+    search_space:
+      k_base: [5, 6, 8, 10, 12, 16, 24]
+      new_player_offset: [0, -50, -100, -150, -200, -250, -300]
+      tier_k_multiplier.2: [0.8, 1.0, 1.2, 1.5, 2.0]
+      lan_k_multiplier: [1.0, 1.25, 1.5]
+      provisional.k_multiplier: [1.0, 2.0, 3.0, 4.0, 6.0]
+      provisional.games: [30, 60, 100, 150]
+      margin.overtime_weight: [0.3, 0.6, 1.0]
+      margin.enabled: [true, false]
+      decay.offseason_regression: [0.0, 0.1, 0.2, 0.35, 0.5]
+      regions.international_share: [0.0, 0.25, 0.5, 0.75]
+      regions.prior_scale: [0.0, 1.0, 2.0, 3.0, 4.0]
+
+# ---------------- Phase 3: features and models ----------------
+features:
+  form_games: 10              # team form = results of its last N games
+  h2h_days: 365               # head-to-head window
+  momentum_series: 5          # momentum = team strength now minus N series ago
+  player_form_games: 20       # player form = average in-game score over last N games
+  score_per_seconds: 300      # in-game score is scaled to a 5-minute game (OT games run longer)
+  rest_days_cap: 60           # days since last series, capped
+  playoff_words: ["Playoff", "Bracket", "Elimination", "Final", "Knockout", "Top 8", "Top 16"]
+
+models:
+  train_start: "2022-01-01"   # skip the first months of 2021-22 while Elo ratings warm up
+  # Walk-forward folds: train on everything up to and including `train_until`, score the next season.
+  folds:
+    - {train_until: "2022-23", validate: "2024"}
+    - {train_until: "2024", validate: "2025"}
+  final_train_until: "2025"   # final models are fit through this season; 2026 is the holdout
+  logistic:
+    C: 1.0                    # inverse regularisation strength
+  lightgbm:
+    fixed: {objective: "binary", learning_rate: 0.02, subsample: 0.8, subsample_freq: 1,
+            colsample_bytree: 0.8, reg_lambda: 1.0, verbose: -1, random_state: 42}
+    grid:                     # every combination is scored on the folds; best mean log loss wins
+      n_estimators: [100, 200, 300, 400]
+      num_leaves: [3, 5, 7, 15]
+      min_child_samples: [100, 400]
+  # none | sigmoid | isotonic. Fit on out-of-fold predictions only; validation reports all three.
+  calibration: "sigmoid"
+  # Chosen on 2025 validation (Phase 3), BEFORE the 2026 holdout was scored. Do not change after looking at 2026.
+  primary_model: "logistic"
+
+# ---------------- Phase 4: evaluation ----------------
+evaluation:
+  bootstrap_samples: 1000     # resample series to put a confidence interval on log-loss differences
+  bootstrap_seed: 42
+  min_games_per_group: 200    # breakdown rows with fewer games are shown but marked as small
+  calibration_bins: 10
+
+# ---------------- Phase 5: predictions and Power BI ----------------
+predict:
+  default_best_of: 5          # used when Liquipedia has no best-of for an upcoming match
+  default_tier: 1             # for on-demand predictions (python -m src.predict --team-a ... --team-b ...)
+powerbi:
+  active_days: 180            # teams with a game in this many days before the latest data appear in team ratings
+  form_days: 90               # "recent" window for team win rate in team ratings
+  csv_dir: "outputs/powerbi"  # CSV copies of every pbi_ table (for Power BI's Folder/CSV connector)
+  prediction_log_csv: "data/prediction_log.csv"   # source of truth for the prediction log (survives DB rebuilds)
+dashboard:
+  output: "outputs/dashboard.html"   # open this file in any browser; rebuilt by every run
+  logo: "assets/logo.png"     # shown top left in the header (png/jpg/svg); embedded into the page
+  default_chart_teams: 5      # the rating chart starts with this many top-ranked teams
+  chart_smoothing_series: 5   # rating chart: rolling median over this many series (hides one-off stand-in lineups)
+  max_chart_teams: 8         # one colour per team; the palette has 8 colourblind-checked colours
+  calibration_bins: 5         # favourite's chance 50-100% split into this many bins
+  rows_per_page: 50           # match lists show this many rows, then "Show more"
+  stale_after_hours: 36       # "last updated" turns amber after this long (a daily run was missed)
+  value_min_edge: 0.05        # Stake odds check: "Worth it" needs model % x odds - 1 of at least this (a cushion for model error)
+schedule:
+  daily_time: "07:00"         # macOS: when launchd runs run_all (python -m src.schedule_mac install to apply)
+run_all:
+  download_replay_details: false   # per-replay detailed stats (boost, positioning...). No feature uses them yet; true to resume
+  details_max_calls: 900      # per scheduled run; the free ballchasing key allows 1000 detail calls/hour
+  evaluate: false             # re-run the Phase 4 holdout report every run (not needed day to day)
+publish:
+  enabled: false              # true: every run pushes the dashboard to GitHub for the website (python -m src.publish)
+  remote: "origin"            # the GitHub remote
+  branch: "site"              # Vercel's production branch; holds only index.html, replaced on every publish

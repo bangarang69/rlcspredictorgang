@@ -1,0 +1,12 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+data/raw/*
+!data/raw/.gitkeep
+data/rlcs.db
+outputs/*
+!outputs/.gitkeep
+.pytest_cache/
+.DS_Store
+.claude/settings.local.json

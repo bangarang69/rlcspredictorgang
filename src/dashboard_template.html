@@ -1,0 +1,1141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RLCS Predictor</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
+  --grid: #e1e0d9; --axis: #c3c2b7; --border: rgba(11,11,11,0.10); --hover: rgba(11,11,11,0.04);
+  --good: #006300; --bad: #d03b3b;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4; --s6: #008300; --s7: #6250d6; --s8: #e34948;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+    --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10); --hover: rgba(255,255,255,0.05);
+    --good: #0ca30c; --bad: #e66767;
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #008300; --s7: #9085e9; --s8: #e66767;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+  --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10); --hover: rgba(255,255,255,0.05);
+  --good: #0ca30c; --bad: #e66767;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #008300; --s7: #9085e9; --s8: #e66767;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink);
+  font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 24px 16px 48px; }
+header h1 { font-size: 22px; margin: 0 0 2px; letter-spacing: -0.01em; }
+header p { margin: 0; color: var(--ink-2); }
+.num { font-variant-numeric: tabular-nums; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 20px 0; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+.kpi .label { color: var(--ink-2); font-size: 13px; }
+.kpi .value { font-size: 26px; font-weight: 650; margin-top: 2px; }
+.kpi .sub { color: var(--muted); font-size: 12px; }
+section { margin-top: 28px; }
+section > h2 { font-size: 16px; margin: 0 0 4px; }
+section > .hint { color: var(--ink-2); margin: 0 0 12px; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+@media (max-width: 860px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+input, select, button { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--axis);
+  border-radius: 7px; padding: 6px 10px; }
+input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--s1); outline-offset: 1px; }
+button { cursor: pointer; }
+button:hover { background: var(--hover); }
+.seg { display: inline-flex; border: 1px solid var(--axis); border-radius: 7px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; padding: 6px 12px; }
+.seg button + button { border-left: 1px solid var(--axis); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.empty { color: var(--ink-2); padding: 20px 0; text-align: center; }
+/* upcoming */
+.matches { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.match .meta { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+.match .teams { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
+.match .teams span:last-child { text-align: right; }
+.match .players { display: flex; justify-content: space-between; gap: 8px; color: var(--ink-2); font-size: 12px; }
+.match .players span:last-child { text-align: right; }
+.split { display: flex; height: 10px; margin: 8px 0 4px; gap: 2px; }
+.split div { border-radius: 4px; }
+.match .probs { display: flex; justify-content: space-between; font-weight: 650; }
+/* rankings table */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+th { color: var(--ink-2); font-weight: 600; font-size: 12px; white-space: nowrap; }
+td.r, th.r { text-align: right; }
+tbody tr:hover { background: var(--hover); }
+.teambtn { border: 0; background: none; padding: 0; color: var(--ink); font-weight: 600; text-align: left; }
+.teambtn:hover { background: none; text-decoration: underline; }
+.teambtn .dot { display: inline-block; width: 10px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+.small { color: var(--ink-2); font-size: 12px; }
+.more { margin-top: 10px; }
+/* chart */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 10px; border: 1px solid var(--border);
+  border-radius: 999px; background: var(--surface); font-size: 13px; }
+.chip .key { width: 14px; height: 3px; border-radius: 2px; }
+.chip button { border: 0; padding: 0 6px; background: none; color: var(--muted); font-size: 15px; line-height: 1; }
+.chartbox { position: relative; }
+svg text { fill: var(--muted); font-size: 11px; }
+svg .endlabel { fill: var(--ink-2); font-size: 12px; }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; padding: 8px 10px; box-shadow: 0 4px 16px rgba(0,0,0,0.12); font-size: 12px; min-width: 150px;
+  display: none; z-index: 2; }
+.tip .when { color: var(--ink-2); margin-bottom: 4px; }
+.tip .row { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.tip .row .key { width: 12px; height: 2px; border-radius: 1px; flex: none; }
+.tip .row strong { font-variant-numeric: tabular-nums; min-width: 44px; }
+.tip .row span:last-child { color: var(--ink-2); }
+details summary { cursor: pointer; color: var(--ink-2); margin-top: 8px; }
+.good { color: var(--good); } .bad { color: var(--bad); }
+footer { margin-top: 36px; color: var(--muted); font-size: 12px; }
+footer a { color: var(--ink-2); }
+/* pages */
+:root { --ok: #0ca30c; --warn: #fab219; }
+.top { position: sticky; top: 0; z-index: 5; background: var(--page); border-bottom: 1px solid var(--grid); }
+.topin { max-width: 1180px; margin: 0 auto; padding: 12px 16px 0; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 24px; }
+.brand { font-weight: 700; font-size: 18px; padding-bottom: 10px; display: flex; align-items: center; gap: 10px; }
+.brand .logo { height: 36px; width: auto; display: block; }
+.tabs { display: flex; gap: 2px; overflow-x: auto; max-width: 100%; }
+.tabs button { border: 0; border-radius: 0; background: none; padding: 10px 12px; color: var(--ink-2); font-weight: 600;
+  border-bottom: 2px solid transparent; white-space: nowrap; }
+.tabs button:hover { color: var(--ink); background: none; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+.wrap { padding-top: 8px; }
+h3 { font-size: 15px; margin: 24px 0 4px; }
+.updated { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--ink-2); margin-top: 18px; }
+.updated strong { color: var(--ink); }
+.pulse { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); position: relative; flex: none; }
+.pulse::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: inherit; animation: pulse 2s ease-out infinite; }
+.pulse.stale { background: var(--warn); }
+@keyframes pulse { from { transform: scale(1); opacity: 0.7; } to { transform: scale(2.8); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pulse::after { animation: none; } }
+.rings { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.ring { display: flex; align-items: center; gap: 16px; }
+.ring .label { font-weight: 650; font-size: 15px; }
+.ring .sub { color: var(--ink-2); font-size: 12px; margin-top: 2px; }
+svg text.ringval { fill: var(--ink); font-size: 21px; font-weight: 700; }
+tr.clickable { cursor: pointer; }
+tr.clickable:focus-visible { outline: 2px solid var(--s1); outline-offset: -2px; }
+tr.detail td { background: var(--hover); }
+tr.detail:hover { background: none; }
+.games { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.game { border: 1px solid var(--border); border-radius: 6px; padding: 2px 8px; font-size: 12px; background: var(--surface); white-space: pre; }
+.scoreline .win { font-weight: 700; }
+.scoreline .score { color: var(--ink-2); white-space: pre; }
+.nowrap { white-space: nowrap; }
+.check { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); }
+.check input { margin: 0; }
+.form-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.teamin { flex: 1 1 180px; min-width: 0; }
+.mresult { margin-top: 18px; }
+.mrow { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: start; }
+.mrow .mside:last-child { text-align: right; }
+.mteam { font-weight: 650; font-size: 16px; }
+.big { font-size: 34px; font-weight: 700; line-height: 1.15; }
+.vs { color: var(--muted); padding-top: 26px; }
+.pickline { margin: 6px 0 2px; }
+.stake { margin-top: 8px; border-top: 1px solid var(--grid); padding-top: 8px; }
+.oddsform { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px; }
+.oddsform[hidden] { display: none; }
+.oddsin { display: flex; flex-direction: column; gap: 2px; flex: 1 1 110px; min-width: 0; }
+.oddsin input { width: 100%; }
+.oddsout { flex: 1 1 100%; }
+.oddsrow { padding: 6px 0; border-bottom: 1px solid var(--grid); }
+.oddshead { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.prose { max-width: 760px; }
+.prose h3:first-child { margin-top: 0; }
+.prose p { margin: 6px 0 10px; color: var(--ink-2); }
+.tlink { color: inherit; text-decoration: none; }
+.tlink:hover, .tlink:focus-visible { text-decoration: underline; }
+.namerow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.namerow .tlink { font-weight: 600; }
+.charttog { padding: 1px 8px; font-size: 12px; border-radius: 999px; color: var(--ink-2); }
+.charttog[aria-pressed="true"] { color: var(--ink); }
+.charttog .dot { display: inline-block; width: 10px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+.phead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; margin-top: 18px; }
+.phead h1 { font-size: 26px; margin: 0 0 2px; }
+.phead .hint { margin: 0; }
+.kpi .value { overflow-wrap: anywhere; }
+.wl { display: inline-block; min-width: 18px; font-weight: 700; }
+.uprow { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--grid); }
+.uprow:last-child { border-bottom: 0; }
+.linkbtn { border: 0; background: none; padding: 0; color: var(--ink-2); text-decoration: underline; font-size: 12px; }
+.grid2 { margin-top: 16px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="topin">
+    <div class="brand">__LOGO_IMG__<span>RLCS Predictor</span></div>
+    <nav class="tabs" aria-label="Pages">
+      <button data-page="performance">Performance</button>
+      <button data-page="predictions">Predictions</button>
+      <button data-page="teams">Teams</button>
+      <button data-page="history">Match history</button>
+      <button data-page="trends">Player/Team trends</button>
+      <button data-page="about">About</button>
+    </nav>
+  </div>
+</header>
+<div class="wrap">
+
+  <div class="page" id="page-performance">
+    <div class="updated" id="updated"></div>
+    <section>
+      <h2>Model accuracy</h2>
+      <p class="hint" id="acchint"></p>
+      <div class="rings" id="rings"></div>
+    </section>
+    <section>
+      <h2>Track record</h2>
+      <p class="hint" id="trackhint"></p>
+      <div class="controls">
+        <input id="tsearch" type="search" placeholder="Search team or event" aria-label="Search team or event">
+        <select id="tfilter" aria-label="Filter predictions">
+          <option value="">All predictions</option><option value="right">Picked right</option><option value="wrong">Picked wrong</option>
+        </select>
+      </div>
+      <div class="card tablewrap">
+        <table>
+          <thead><tr><th>Date</th><th>Match</th><th>Model's pick</th><th>Result</th></tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+        <div class="empty" id="tempty" hidden>No predicted matches match.</div>
+        <button class="more" id="tmore" hidden></button>
+      </div>
+    </section>
+    <section>
+      <h2>How honest are the percentages?</h2>
+      <p class="hint" id="holdhint"></p>
+      <div class="card" id="calcard" style="position:relative">
+        <svg id="calib" role="img" aria-label="Calibration chart"></svg>
+        <div class="tip" id="ctip"></div>
+        <details><summary>Show as table</summary>
+          <table><thead><tr><th>Favourite given</th><th class="r">Won</th><th class="r">Series</th></tr></thead><tbody id="calbody"></tbody></table>
+        </details>
+      </div>
+    </section>
+  </div>
+
+  <div class="page" id="page-predictions" hidden>
+    <section>
+      <h2>Upcoming matches</h2>
+      <p class="hint">Chance to win each series, from the latest daily run. Times are in your time zone.</p>
+      <div id="upcoming"></div>
+    </section>
+    <section>
+      <h2>Predict any matchup</h2>
+      <p class="hint" id="mhint"></p>
+      <div class="card" id="matchup"></div>
+    </section>
+  </div>
+
+  <div class="page" id="page-teams" hidden>
+    <div class="controls" style="margin-top:18px">
+      <input id="teamfind" list="allteams" type="search" placeholder="Find any team…" aria-label="Find any team" style="min-width:260px">
+      <datalist id="allteams"></datalist>
+    </div>
+    <div id="profile"></div>
+  </div>
+
+  <div class="page" id="page-history" hidden>
+    <section>
+      <h2>Match history</h2>
+      <p class="hint" id="hhint"></p>
+      <div class="controls">
+        <input id="hsearch" type="search" placeholder="Search team or event" aria-label="Search team or event">
+        <select id="hseason" aria-label="Season"></select>
+        <label class="check"><input type="checkbox" id="hpred"> Only matches with a prediction</label>
+        <span class="small" id="hcount"></span>
+      </div>
+      <div class="card tablewrap">
+        <table>
+          <thead><tr><th>Date</th><th>Match</th><th>Model's pick</th></tr></thead>
+          <tbody id="hbody"></tbody>
+        </table>
+        <div class="empty" id="hempty" hidden>No series match.</div>
+        <button class="more" id="hmore" hidden></button>
+      </div>
+    </section>
+  </div>
+
+  <div class="page" id="page-trends" hidden>
+    <section>
+      <h2>Ratings over time</h2>
+      <div class="controls">
+        <div class="seg" id="slicer" role="group" aria-label="Show teams or players">
+          <button data-mode="teams">Teams</button><button data-mode="players">Players</button>
+        </div>
+      </div>
+      <div id="trend-teams">
+        <div id="teamchart"></div>
+        <h3>Team rankings</h3>
+        <p class="hint" id="rankhint"></p>
+        <div class="controls">
+          <select id="region" aria-label="Region"></select>
+          <input id="search" type="search" placeholder="Search team or player" aria-label="Search team or player">
+        </div>
+        <div class="card tablewrap">
+          <table>
+            <thead><tr><th class="r">#</th><th>Team</th><th>Region</th><th class="r">Rating</th><th class="r" id="formhead">Recent</th></tr></thead>
+            <tbody id="rankbody"></tbody>
+          </table>
+          <div class="empty" id="rankempty" hidden>No teams match.</div>
+          <button class="more" id="more" hidden>Show all</button>
+        </div>
+      </div>
+      <div id="trend-players" hidden>
+        <div id="playerchart"></div>
+        <h3>Player rankings</h3>
+        <p class="hint" id="prankhint"></p>
+        <div class="controls">
+          <select id="pregion" aria-label="Region"></select>
+          <input id="psearch" type="search" placeholder="Search player or team" aria-label="Search player or team">
+        </div>
+        <div class="card tablewrap">
+          <table>
+            <thead><tr><th class="r">#</th><th>Player</th><th>Region</th><th class="r">Rating</th><th class="r">Series played</th></tr></thead>
+            <tbody id="prankbody"></tbody>
+          </table>
+          <div class="empty" id="prankempty" hidden>No players match.</div>
+          <button class="more" id="pmore" hidden>Show all</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="page" id="page-about" hidden>
+    <section><div class="card prose" id="about"></div></section>
+  </div>
+
+  <footer id="foot"></footer>
+</div>
+
+<script type="application/json" id="data">__DASHBOARD_DATA__</script>
+<script>
+const D = JSON.parse(document.getElementById("data").textContent);
+const SLOTS = 8;
+const $ = (id) => document.getElementById(id);
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v; else if (k === "text") e.textContent = v; else e.setAttribute(k, v);
+  }
+  for (const k of kids) e.append(k);
+  return e;
+};
+const svgEl = (tag, attrs = {}) => {
+  const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  return e;
+};
+const pct = (x, d = 0) => x == null ? "–" : (100 * x).toFixed(d) + "%";
+const fmtDate = (s) => new Date(s.length === 10 ? s + "T12:00:00Z" : s)
+  .toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+const color = (slot) => `var(--s${slot + 1})`;
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+                set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+
+const playerByKey = Object.fromEntries(D.players.map((p) => [p.player_key, p]));
+
+// ---------------- line chart (used for teams and for players) ----------------
+const DAY = 864e5;
+const T = (s) => Date.parse(s + "T00:00:00Z");
+function niceTicks(lo, hi, n) {
+  const step0 = (hi - lo) / n, mag = 10 ** Math.floor(Math.log10(step0));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= step0);
+  const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(v);
+  return out;
+}
+function valueAt(pts, t) {           // rating holds between series: last point at or before t
+  let lo = 0, hi = pts.length - 1, ans = -1;
+  while (lo <= hi) { const mid = (lo + hi) >> 1; if (pts[mid][0] <= t) { ans = mid; lo = mid + 1; } else hi = mid - 1; }
+  return ans < 0 ? null : pts[ans][1];
+}
+
+/* A rating-history chart with its own controls. opts:
+   root (element), history (id -> [[day, rating]]), ids (ids in ranking order), label(id), find(text) -> id,
+   noun ("team"/"player"), storeKey, onChange() */
+function makeChart(opts) {
+  const max = Math.min(D.settings.max_teams, SLOTS);
+  const series = {};
+  for (const [id, pts] of Object.entries(opts.history)) series[id] = pts.map(([d, r]) => [T(d), r]);
+  const listId = opts.storeKey + "-list";
+  const range = el("div", { class: "seg", role: "group", "aria-label": "Time range" },
+    ...[[365, "1 year"], [730, "2 years"], [0, "All"]].map(([d, t]) => el("button", { "data-days": d, text: t })));
+  const add = el("input", { list: listId, placeholder: `Add a ${opts.noun}…`, "aria-label": `Add a ${opts.noun} to the chart`, style: "min-width:200px" });
+  const datalist = el("datalist", { id: listId });
+  const chips = el("div", { class: "chips" });
+  const svg = svgEl("svg", { role: "img", "aria-label": `${opts.noun} rating history` });
+  const tip = el("div", { class: "tip" });
+  const box = el("div", { class: "card chartbox" }, svg, tip);
+  opts.root.append(el("div", { class: "controls" }, ...(opts.fixed ? [range] : [range, add, datalist, chips])), box);
+
+  let selected = opts.fixed ? opts.fixed.map((id, i) => [id, i]) : store.get(opts.storeKey, null);   // [[id, colour slot], ...]
+  if (!Array.isArray(selected) || selected.some((s) => !series[s[0]]))
+    selected = opts.ids.filter((id) => series[id]).slice(0, D.settings.default_teams).map((id, i) => [id, i]);
+  let rangeDays = store.get(opts.storeKey + "-range", 730);
+  const slotOf = (id) => (selected.find((s) => s[0] === id) || [])[1];
+
+  function toggle(id) {
+    if (slotOf(id) !== undefined) selected = selected.filter((s) => s[0] !== id);
+    else {
+      if (selected.length >= max) { alert(`The chart shows up to ${max} ${opts.noun}s. Remove one first.`); return; }
+      const used = new Set(selected.map((s) => s[1]));
+      let slot = 0; while (used.has(slot)) slot++;
+      selected.push([id, slot]);
+    }
+    if (!opts.fixed) store.set(opts.storeKey, selected);
+    drawChips(); draw(); opts.onChange();
+  }
+
+  for (const id of opts.ids) if (series[id]) datalist.append(el("option", { value: opts.label(id) }));
+  add.addEventListener("change", () => {
+    const id = opts.find(add.value.trim());
+    if (id && series[id] && slotOf(id) === undefined) toggle(id);
+    add.value = "";
+  });
+  for (const b of range.querySelectorAll("button"))
+    b.addEventListener("click", () => { rangeDays = +b.dataset.days; store.set(opts.storeKey + "-range", rangeDays); draw(); });
+
+  function drawChips() {
+    chips.replaceChildren();
+    for (const [id, slot] of selected) {
+      const x = el("button", { "aria-label": `Remove ${opts.label(id)}`, text: "×" });
+      x.addEventListener("click", () => toggle(id));
+      const key = el("span", { class: "key" }); key.style.background = color(slot);
+      chips.append(el("span", { class: "chip" }, key, el("span", { text: opts.label(id) }), x));
+    }
+  }
+
+  function draw() {
+    for (const b of range.querySelectorAll("button")) b.setAttribute("aria-pressed", String(+b.dataset.days === rangeDays));
+    if (!box.clientWidth) return;        // hidden page: drawn when shown
+    svg.replaceChildren();
+    const W = box.clientWidth - 32, H = 320, M = { l: 44, r: W < 520 ? 12 : 165, t: 10, b: 26 };
+    svg.setAttribute("width", W); svg.setAttribute("height", H); svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    if (!selected.length) {
+      const t = svgEl("text", { x: W / 2, y: H / 2, "text-anchor": "middle" }); t.textContent = `Add a ${opts.noun} to see its rating history.`;
+      svg.append(t); return;
+    }
+    const end = T(D.ratings_as_of);
+    const start = rangeDays ? end - rangeDays * DAY : Math.min(...selected.map(([id]) => series[id][0][0]));
+    const vis = selected.map(([id, slot]) => {
+      const pts = series[id];
+      const inside = pts.filter((p) => p[0] >= start);
+      const before = valueAt(pts, start);           // carry the line in from the left edge
+      return { id, name: opts.label(id), slot, pts: before != null && (!inside.length || inside[0][0] > start) ? [[start, before], ...inside] : inside };
+    }).filter((s) => s.pts.length);
+    if (!vis.length) {
+      const t = svgEl("text", { x: W / 2, y: H / 2, "text-anchor": "middle" }); t.textContent = "No results in this time range."; svg.append(t); return;
+    }
+    const vals = vis.flatMap((s) => s.pts.map((p) => p[1]));
+    let lo = Math.min(...vals), hi = Math.max(...vals); const pad = Math.max(10, (hi - lo) * 0.06); lo -= pad; hi += pad;
+    const x = (t) => M.l + (t - start) / (end - start) * (W - M.l - M.r);
+    const y = (v) => M.t + (hi - v) / (hi - lo) * (H - M.t - M.b);
+
+    for (const v of niceTicks(lo, hi, 5)) {
+      svg.append(svgEl("line", { x1: M.l, x2: W - M.r, y1: y(v), y2: y(v), stroke: "var(--grid)" }));
+      const t = svgEl("text", { x: M.l - 6, y: y(v) + 4, "text-anchor": "end", class: "num" }); t.textContent = v.toFixed(0); svg.append(t);
+    }
+    const months = (end - start) / DAY / 30, plotW = W - M.l - M.r;
+    const every = [1, 2, 3, 6, 12].find((e) => plotW / (months / e) >= 64) || 12;   // keep date labels ~64px apart
+    const d0 = new Date(start); let d = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + 1, 1));
+    while (+d <= end) {
+      if (d.getUTCMonth() % every === 0) {
+        const t = svgEl("text", { x: x(+d), y: H - 8, "text-anchor": "middle" });
+        t.textContent = d.toLocaleDateString(undefined, { month: "short", year: d.getUTCMonth() === 0 || every >= 3 ? "2-digit" : undefined, timeZone: "UTC" });
+        svg.append(t);
+      }
+      d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1));
+    }
+    svg.append(svgEl("line", { x1: M.l, x2: W - M.r, y1: H - M.b, y2: H - M.b, stroke: "var(--axis)" }));
+
+    for (const s of vis) {
+      // step line: the rating holds until the next series
+      let dpath = `M${x(s.pts[0][0])},${y(s.pts[0][1])}`;
+      for (let i = 1; i < s.pts.length; i++) dpath += `H${x(s.pts[i][0])}V${y(s.pts[i][1])}`;
+      dpath += `H${x(end)}`;
+      svg.append(svgEl("path", { d: dpath, fill: "none", stroke: color(s.slot), "stroke-width": 2, "stroke-linejoin": "round" }));
+    }
+    if (M.r > 50) {      // direct end labels, nudged apart so they don't overlap
+      const labels = vis.map((s) => ({ s, v: s.pts[s.pts.length - 1][1], yy: y(s.pts[s.pts.length - 1][1]) })).sort((a, b) => a.yy - b.yy);
+      for (let i = 1; i < labels.length; i++) labels[i].yy = Math.max(labels[i].yy, labels[i - 1].yy + 14);
+      const over = labels.length ? labels[labels.length - 1].yy - (H - M.b) : 0;
+      if (over > 0) for (const l of labels) l.yy -= over;
+      for (const l of labels) {
+        svg.append(svgEl("line", { x1: W - M.r + 4, x2: W - M.r + 14, y1: l.yy, y2: l.yy, stroke: color(l.s.slot), "stroke-width": 2 }));
+        const t = svgEl("text", { x: W - M.r + 18, y: l.yy + 4, class: "endlabel num" });
+        const name = l.s.name.length > 16 ? l.s.name.slice(0, 15) + "…" : l.s.name;
+        t.textContent = `${name} ${l.v.toFixed(0)}`; svg.append(t);
+      }
+    }
+
+    // crosshair + tooltip, snapping to the nearest date that has a result
+    const dates = [...new Set(vis.flatMap((s) => s.pts.map((p) => p[0])))].sort((a, b) => a - b);
+    const hair = svgEl("line", { y1: M.t, y2: H - M.b, stroke: "var(--axis)", visibility: "hidden" });
+    const hit = svgEl("rect", { x: M.l, y: M.t, width: W - M.l - M.r, height: H - M.t - M.b, fill: "transparent" });
+    svg.append(hair, hit);
+    hit.addEventListener("pointermove", (e) => {
+      const r = svg.getBoundingClientRect();
+      const t = start + (e.clientX - r.left - M.l) / (W - M.l - M.r) * (end - start);
+      let best = dates[0]; for (const dd of dates) if (Math.abs(dd - t) < Math.abs(best - t)) best = dd;
+      hair.setAttribute("x1", x(best)); hair.setAttribute("x2", x(best)); hair.setAttribute("visibility", "visible");
+      const rows = vis.map((s) => ({ s, v: valueAt(s.pts, best) })).filter((r) => r.v != null).sort((a, b) => b.v - a.v);
+      tip.replaceChildren(el("div", { class: "when", text: new Date(best).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }) }));
+      for (const { s, v } of rows) {
+        const key = el("span", { class: "key" }); key.style.background = color(s.slot);
+        tip.append(el("div", { class: "row" }, key, el("strong", { text: v.toFixed(0) }), el("span", { text: s.name })));
+      }
+      tip.style.display = "block";
+      const px = x(best) + 32;
+      tip.style.left = (px + tip.offsetWidth > box.clientWidth ? px - tip.offsetWidth - 32 : px) + "px";
+      tip.style.top = "16px";
+    });
+    hit.addEventListener("pointerleave", () => { tip.style.display = "none"; hair.setAttribute("visibility", "hidden"); });
+  }
+
+  drawChips();
+  return { slotOf, toggle, draw, has: (id) => !!series[id] };
+}
+
+/* A ranking table with region filter, search and "show all". opts: prefix, rows, matches(row, q),
+   cells(row, region) -> [td...] */
+function makeRankings(opts) {
+  let showAll = false;
+  const sel = $(opts.prefix + "region"), search = $(opts.prefix + "search"), more = $(opts.prefix + "more");
+  const regions = [...new Set(opts.rows.map((r) => r.region).filter(Boolean))].sort();
+  sel.append(el("option", { value: "", text: "All regions" }), ...regions.map((r) => el("option", { value: r, text: r })));
+  sel.value = store.get(opts.prefix + "region", "");
+  sel.addEventListener("change", () => { store.set(opts.prefix + "region", sel.value); showAll = false; draw(); });
+  search.addEventListener("input", () => { showAll = false; draw(); });
+  more.addEventListener("click", () => { showAll = true; draw(); });
+  function draw() {
+    const region = sel.value, q = search.value.trim().toLowerCase();
+    const rows = opts.rows.filter((r) => (!region || r.region === region) && (!q || opts.matches(r, q)));
+    const limit = showAll || q ? rows.length : 25;
+    const body = $(opts.prefix + "rankbody"); body.replaceChildren();
+    for (const r of rows.slice(0, limit)) body.append(el("tr", {}, ...opts.cells(r, region)));
+    $(opts.prefix + "rankempty").hidden = rows.length > 0;
+    more.hidden = limit >= rows.length;
+    more.textContent = `Show all ${rows.length}`;
+  }
+  return { draw };
+}
+
+function teamLink(name, label) {      // opens the team's page; inside a clickable row it doesn't expand the row
+  const a = el("a", { href: "#team=" + encodeURIComponent(name), class: "tlink", text: label || name });
+  a.addEventListener("click", (e) => e.stopPropagation());
+  return a;
+}
+function chartToggle(chart, id) {     // small on/off button for the trends chart
+  const on = chart.slotOf(id) !== undefined;
+  const btn = el("button", { class: "charttog", "aria-pressed": String(on), title: on ? "Remove from the chart" : "Add to the chart" });
+  if (on) { const dot = el("span", { class: "dot" }); dot.style.background = color(chart.slotOf(id)); btn.append(dot); }
+  btn.append(document.createTextNode(on ? "Charted" : "+ Chart"));
+  if (chart.has(id)) btn.addEventListener("click", () => chart.toggle(id)); else btn.hidden = true;
+  return btn;
+}
+function chartButton(chart, id, label) {
+  const btn = el("button", { class: "teambtn", title: "Show on the chart" });
+  const slot = chart.slotOf(id);
+  if (slot !== undefined) { const dot = el("span", { class: "dot" }); dot.style.background = color(slot); btn.append(dot); }
+  btn.append(document.createTextNode(label));
+  if (chart.has(id)) btn.addEventListener("click", () => chart.toggle(id)); else btn.disabled = true;
+  return btn;
+}
+
+// ---------------- shared match helpers ----------------
+const M = D.matches;
+const stageText = (s) => (s || "").replace(/^Results\s*>\s*/, "");
+const ROWS = M.rows.map((r) => ({ date: r[0], season: r[1], event: M.events[r[2]], stage: stageText(r[3]),
+  a: M.teams[r[4]], b: M.teams[r[5]], bo: r[6], ga: r[7], gb: r[8], winner: r[9], ff: r[10], games: r[11], pred: r[12] }));
+function whenText(d, withTime) {
+  if (!d) return "date unknown";
+  if (d.length > 10 && withTime) return new Date(d + (d.length === 16 ? ":00Z" : "")).toLocaleString(undefined,
+    { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  return fmtDate(d.slice(0, 10));
+}
+function pick(m) {               // the model's favourite for a predicted series
+  if (!m.pred) return null;
+  const [ps, pg] = m.pred, aFav = ps >= 0.5;
+  return { team: aFav ? m.a : m.b, p: aFav ? ps : 1 - ps, pGame: aFav ? pg : 1 - pg,
+           right: m.winner && !m.ff ? (m.winner === (aFav ? "a" : "b")) : null,
+           gamesRight: m.pred[3], gamesN: m.pred[4], source: m.pred[2] };
+}
+function scoreLine(m) {
+  const a = teamLink(m.a), b = teamLink(m.b);
+  if (m.winner === "a") a.classList.add("win"); if (m.winner === "b") b.classList.add("win");
+  const score = m.ff ? "FF" : `${m.ga ?? "–"} – ${m.gb ?? "–"}`;
+  return el("span", { class: "scoreline" }, a, el("span", { class: "score num", text: ` ${score} ` }), b);
+}
+const verdict = (right) => el("span", { class: right ? "good" : "bad", text: right ? "✓ Right" : "✗ Wrong" });
+function pager(prefix, render) {   // "Show more" paging for a filtered list
+  let shown = D.settings.page_rows;
+  $(prefix + "more").addEventListener("click", () => { shown += D.settings.page_rows; render(shown); });
+  return { reset() { shown = D.settings.page_rows; render(shown); } };
+}
+
+// ---------------- Performance ----------------
+function updatedLine() {
+  const ms = Date.now() - Date.parse(D.built_at), min = Math.max(0, Math.round(ms / 6e4));
+  const unit = (n, w) => `${n} ${w}${n === 1 ? "" : "s"} ago`;
+  const ago = min < 1 ? "just now" : min < 60 ? unit(min, "min") : min < 48 * 60 ? unit(Math.round(min / 60), "hour") : unit(Math.round(min / 1440), "day");
+  const stale = ms > D.settings.stale_hours * 36e5;
+  const box = $("updated"); box.replaceChildren();
+  box.append(el("span", { class: "pulse" + (stale ? " stale" : ""), "aria-hidden": "true" }),
+    el("span", {}, el("strong", { text: `Last updated ${ago}` }),
+      document.createTextNode(D.ratings_as_of ? ` · latest result in the data: ${fmtDate(D.ratings_as_of)}` : "")));
+  if (stale) box.append(el("span", { class: "small", text: " · Not updated recently: check python -m src.schedule_mac status" }));
+}
+updatedLine(); setInterval(updatedLine, 60000);
+
+function ring(value, label, sub) {
+  const r = 46, c = 2 * Math.PI * r;
+  const svg = svgEl("svg", { width: 120, height: 120, viewBox: "0 0 120 120", role: "img", "aria-label": `${label}: ${pct(value, 1)}` });
+  svg.append(svgEl("circle", { cx: 60, cy: 60, r, fill: "none", stroke: "var(--grid)", "stroke-width": 12 }),
+    svgEl("circle", { cx: 60, cy: 60, r, fill: "none", stroke: color(0), "stroke-width": 12, "stroke-linecap": "round",
+      "stroke-dasharray": `${c * value} ${c}`, transform: "rotate(-90 60 60)" }));
+  const t = svgEl("text", { x: 60, y: 67, "text-anchor": "middle", class: "ringval num" }); t.textContent = pct(value, 1); svg.append(t);
+  return el("div", { class: "card ring" }, svg, el("div", {}, el("div", { class: "label", text: label }), el("div", { class: "sub", text: sub })));
+}
+const REC = M.record;
+if (REC) {
+  const live = REC.live_series ? ` and ${REC.live_series.toLocaleString()} picked by the daily run before the match` : "";
+  $("acchint").textContent = `Every series the model predicted without knowing the result: the ${REC.test_season} season, which was kept out of its training${live}. A pick is right when the team given over 50% won.`;
+  $("rings").append(
+    ring(REC.series_accuracy, "Series picked right", `${REC.series.toLocaleString()} series`),
+    ring(REC.game_accuracy, "Games picked right", `${REC.games.toLocaleString()} individual games within those series`));
+} else {
+  $("acchint").textContent = "No scored predictions yet. Run python -m src.run_all --evaluate to test the model on a season it never saw.";
+}
+
+const TRACK = ROWS.filter((m) => m.pred && m.winner && !m.ff);
+$("trackhint").textContent = `${TRACK.length.toLocaleString()} predicted series, newest first. Click a row for game scores.`;
+function trackRender(limit) {
+  const q = $("tsearch").value.trim().toLowerCase(), f = $("tfilter").value;
+  const rows = TRACK.filter((m) => (!q || m.a.toLowerCase().includes(q) || m.b.toLowerCase().includes(q) || m.event.toLowerCase().includes(q))
+    && (!f || (f === "right") === pick(m).right));
+  const body = $("tbody"); body.replaceChildren();
+  for (const m of rows.slice(0, limit)) {
+    const p = pick(m);
+    const tr = el("tr", { class: "clickable", tabindex: "0" },
+      el("td", { class: "small nowrap", text: whenText(m.date) }),
+      el("td", {}, scoreLine(m), el("div", { class: "small", text: m.event })),
+      el("td", {}, el("div", { text: `${p.team} ${pct(p.p)}` }), el("div", { class: "small", text: `${pct(p.pGame)} per game` })),
+      el("td", {}, verdict(p.right), el("div", { class: "small", text: p.gamesN ? `${p.gamesRight} of ${p.gamesN} games right` : "" })));
+    expandable(tr, m, 4);
+    body.append(tr);
+  }
+  $("tempty").hidden = rows.length > 0;
+  $("tmore").hidden = limit >= rows.length;
+  $("tmore").textContent = `Show more (${(rows.length - Math.min(limit, rows.length)).toLocaleString()} left)`;
+}
+const trackPager = pager("t", trackRender);
+$("tsearch").addEventListener("input", () => trackPager.reset());
+$("tfilter").addEventListener("change", () => trackPager.reset());
+trackPager.reset();
+
+function expandable(tr, m, cols) {   // click a match row to show its games underneath
+  const toggle = () => {
+    const next = tr.nextElementSibling;
+    if (next && next.classList.contains("detail")) { next.remove(); tr.setAttribute("aria-expanded", "false"); return; }
+    const games = el("div", { class: "games" });
+    m.games.forEach((g, i) => {
+      const [a, b, ot] = g;
+      games.append(el("span", { class: "game num", text: `G${i + 1}  ${a ?? "?"}–${b ?? "?"}${ot ? " OT" : ""}` }));
+    });
+    if (!m.games.length) games.append(el("span", { class: "small", text: "No game scores recorded." }));
+    const info = [m.stage, m.bo ? `Best of ${m.bo}` : "", m.season ? `Season ${m.season}` : ""].filter(Boolean).join(" · ");
+    const p = pick(m);
+    const extra = p ? `Model, before the match: ${p.team} ${pct(p.p)} to win the series, ${pct(p.pGame)} each game` +
+      (p.source === "test" ? ` (test season: the model had never seen ${M.record ? M.record.test_season : "this season"}).` : " (daily run).") : "";
+    tr.after(el("tr", { class: "detail" }, el("td", { colspan: cols },
+      el("div", { class: "small", text: `${info}${info ? " · " : ""}Game scores are ${m.a} – ${m.b}` }), games,
+      extra ? el("div", { class: "small", text: extra }) : "")));
+    tr.setAttribute("aria-expanded", "true");
+  };
+  tr.addEventListener("click", toggle);
+  tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } });
+}
+
+function drawCalibration() {
+  const svg = $("calib"), tip = $("ctip"), card = $("calcard");
+  if (!REC || !card.clientWidth) return;
+  svg.replaceChildren(); $("calbody").replaceChildren();
+  const ex = REC.calibration.reduce((a, c) => Math.abs(c.predicted - 0.75) < Math.abs(a.predicted - 0.75) ? c : a);
+  $("holdhint").textContent = `Does "75% to win" really mean 75%? Each dot groups the predicted series by how big a favourite the model said the stronger team was. Example: when it gave the favourite ${pct(ex.lo)}–${pct(ex.hi)}, they actually won ${pct(ex.actual)} of ${ex.n} series. Dots on the dashed line = the percentages can be trusted.`;
+  const W = Math.min(card.clientWidth - 32, 460), Hh = Math.round(W * 0.75), Mg = { l: 56, r: 22, t: 10, b: 34 };
+  svg.setAttribute("width", W); svg.setAttribute("height", Hh); svg.setAttribute("viewBox", `0 0 ${W} ${Hh}`);
+  const x = (p) => Mg.l + (p - 0.5) / 0.5 * (W - Mg.l - Mg.r), y = (p) => Mg.t + (1 - p) / 0.6 * (Hh - Mg.t - Mg.b);
+  const yl = svgEl("text", { transform: `translate(12,${(Mg.t + Hh - Mg.b) / 2}) rotate(-90)`, "text-anchor": "middle" });
+  yl.textContent = "How often the favourite won"; svg.append(yl);
+  for (const v of [0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]) {
+    svg.append(svgEl("line", { x1: Mg.l, x2: W - Mg.r, y1: y(v), y2: y(v), stroke: "var(--grid)" }));
+    const t = svgEl("text", { x: Mg.l - 6, y: y(v) + 4, "text-anchor": "end" }); t.textContent = pct(v); svg.append(t);
+  }
+  for (const v of [0.5, 0.6, 0.7, 0.8, 0.9, 1.0]) {
+    const t = svgEl("text", { x: x(v), y: Hh - 18, "text-anchor": "middle" }); t.textContent = pct(v); svg.append(t);
+  }
+  const xl = svgEl("text", { x: (Mg.l + W - Mg.r) / 2, y: Hh - 3, "text-anchor": "middle" }); xl.textContent = "Predicted chance for the favourite"; svg.append(xl);
+  svg.append(svgEl("line", { x1: x(0.5), y1: y(0.5), x2: x(1), y2: y(1), stroke: "var(--axis)", "stroke-dasharray": "4 4" }));
+  const pts = REC.calibration;
+  svg.append(svgEl("path", { d: pts.map((c, i) => `${i ? "L" : "M"}${x(c.predicted)},${y(c.actual)}`).join(""), fill: "none", stroke: color(0), "stroke-width": 2 }));
+  for (const c of pts) {
+    svg.append(svgEl("circle", { cx: x(c.predicted), cy: y(c.actual), r: 4.5, fill: color(0), stroke: "var(--surface)", "stroke-width": 2 }));
+    const hit = svgEl("circle", { cx: x(c.predicted), cy: y(c.actual), r: 14, fill: "transparent", tabindex: 0 });
+    const show = () => {
+      tip.replaceChildren(el("div", { class: "when", text: `Favourite given ${pct(c.lo)}–${pct(c.hi)}` }),
+        el("div", { class: "row" }, el("strong", { text: pct(c.actual) }), el("span", { text: `won, of ${c.n} series (predicted ${pct(c.predicted)})` })));
+      tip.style.display = "block";
+      tip.style.left = Math.min(x(c.predicted) + 30, card.clientWidth - tip.offsetWidth - 8) + "px";
+      tip.style.top = Math.max(8, y(c.actual) - 10) + "px";
+    };
+    hit.addEventListener("pointerenter", show); hit.addEventListener("focus", show);
+    hit.addEventListener("pointerleave", () => tip.style.display = "none"); hit.addEventListener("blur", () => tip.style.display = "none");
+    svg.append(hit);
+    $("calbody").append(el("tr", {}, el("td", { text: `${pct(c.lo)}–${pct(c.hi)}` }),
+      el("td", { class: "r num", text: pct(c.actual) }), el("td", { class: "r num", text: c.n })));
+  }
+}
+
+// ---------------- Predictions ----------------
+// Stake odds: you type the decimal odds Stake offers for the series winner; the page compares them with the model.
+// Expected value of a 1-unit bet = p * odds - 1 (win: profit odds - 1 with chance p; lose: -1 with chance 1 - p).
+function stakeOdds(m) {
+  const key = "rlcs.odds." + m.match_id, saved = store.get(key, {});
+  const sides = [[m.team_a_id, m.p_a_series], [m.team_b_id, 1 - m.p_a_series]];
+  const inputs = sides.map(([team], i) => el("input", { type: "number", min: "1.01", step: "0.01", inputmode: "decimal",
+    placeholder: "e.g. 1.85", value: saved[i] ?? "", "aria-label": `Stake decimal odds for ${team}` }));
+  const out = el("div", { class: "oddsout", "aria-live": "polite" });
+  const form = el("div", { class: "oddsform", hidden: "" },
+    ...sides.map(([team], i) => el("label", { class: "oddsin" }, el("span", { class: "small", text: team }), inputs[i])), out);
+  const toggle = el("button", { class: "linkbtn", "aria-expanded": "false" });
+  const label = () => toggle.textContent = form.hidden ? (saved[0] || saved[1] ? "Show Stake odds" : "Enter Stake odds") : "Hide Stake odds";
+  toggle.addEventListener("click", () => { form.hidden = !form.hidden; toggle.setAttribute("aria-expanded", String(!form.hidden)); label(); if (!form.hidden) inputs[0].focus(); });
+
+  const draw = () => {
+    const odds = inputs.map((x) => { const v = parseFloat(x.value); return v > 1 ? v : null; });
+    store.set(key, odds); saved[0] = odds[0]; saved[1] = odds[1];
+    out.replaceChildren();
+    if (!odds[0] && !odds[1]) { out.append(el("div", { class: "small", text: "Type Stake's decimal odds for the series winner (one or both teams)." })); return; }
+    const book = odds[0] && odds[1] ? 1 / odds[0] + 1 / odds[1] : null;   // over 1 = Stake's margin
+    sides.forEach(([team, p], i) => {
+      const o = odds[i]; if (!o) return;
+      const ev = p * o - 1, minEdge = D.settings.value_min_edge;
+      const verdict = ev >= minEdge ? ["good", "Worth it"] : ev > 0 ? ["", "Marginal"] : ["bad", "Not worth it"];
+      out.append(el("div", { class: "oddsrow" },
+        el("div", { class: "oddshead" }, el("strong", { text: `${team} @ ${o.toFixed(2)}` }),
+          el("strong", { class: "nowrap " + verdict[0], text: `${verdict[1]} (${ev >= 0 ? "+" : ""}${(100 * ev).toFixed(1)}%)` })),
+        el("div", { class: "small num" , text: `Stake ${pct(1 / o, 1)}` + (book ? ` · fair ${pct(1 / o / book, 1)}` : "") +
+          ` · model ${pct(p, 1)} · expected return = ${pct(p, 1)} × ${o.toFixed(2)} − 1` })));
+    });
+    out.append(
+      el("div", { class: "small", text: (book ? `Stake's margin on this market: ${pct(book - 1, 1)}. ` : "") +
+        `Stake % is 1 ÷ odds; fair % removes Stake's margin. "Worth it" needs an expected return of at least +${pct(D.settings.value_min_edge)} (config.yaml), a cushion for model error. Saved in this browser only.` }));
+  };
+  inputs.forEach((x) => x.addEventListener("input", draw));
+  draw(); label();
+  return el("div", { class: "stake" }, toggle, form);
+}
+
+(function upcoming() {
+  const box = $("upcoming");
+  if (!D.upcoming.length) {
+    box.append(el("div", { class: "card empty",
+      text: "No scheduled matches yet. They appear here once Liquipedia lists the next RLCS matches with both teams known." }));
+    return;
+  }
+  const grid = el("div", { class: "matches" });
+  for (const m of D.upcoming) {
+    const pa = m.p_a_series, pb = 1 - pa, fav = pa >= 0.5 ? m.team_a_id : m.team_b_id;
+    grid.append(el("div", { class: "card match" },
+      el("div", { class: "meta", text: `${whenText(m.date.slice(0, 16), !!m.date_has_time)} · ${m.event_name || ""}${m.stage ? " · " + stageText(m.stage) : ""} · Bo${m.best_of}` }),
+      el("div", { class: "teams" }, teamLink(m.team_a_id), teamLink(m.team_b_id)),
+      el("div", { class: "players" }, el("span", { text: m.team_a_players || "" }), el("span", { text: m.team_b_players || "" })),
+      el("div", { class: "split", role: "img", "aria-label": `${m.team_a_id} ${pct(pa)}, ${m.team_b_id} ${pct(pb)}` },
+        el("div", { style: `flex:${pa};background:${color(0)}` }), el("div", { style: `flex:${pb};background:${color(1)}` })),
+      el("div", { class: "probs num" }, el("span", { text: pct(pa) }), el("span", { text: pct(pb) })),
+      el("div", { class: "pickline" }, el("span", { class: "small", text: "Predicted winner: " }), el("strong", { text: `${fav} (${pct(Math.max(pa, pb))})` })),
+      el("div", { class: "small", text: `Per game: ${m.team_a_id} ${pct(m.p_a_game)}` }),
+      stakeOdds(m)));
+  }
+  box.append(grid);
+})();
+
+function seriesProb(p, bo) {       // P(win a best-of-bo) when each game is won with probability p
+  const w = (bo + 1) / 2; let s = 0, c = 1;
+  for (let k = 0; k < w; k++) { if (k) c = c * (w - 1 + k) / k; s += c * p ** w * (1 - p) ** k; }
+  return s;
+}
+(function matchup() {
+  const X = D.matchups, box = $("matchup");
+  if (!X) { box.append(el("div", { class: "empty", text: "The matchup predictor needs a trained model: run python -m src.run_all." })); return; }
+  $("mhint").textContent = `Pick any two of the ${X.teams.length} active teams. Uses today's ratings and each team's most recent lineup (computed ${fmtDate(X.as_of.slice(0, 10))}). Team order doesn't matter: both orders are averaged. Ratings shown are as of today: after a long break they drift slightly toward average, so they can be a little lower than on the trends page.`;
+  const idx = Object.fromEntries(X.teams.map((t, i) => [t, i]));
+  const nameOf = (k) => (playerByKey[k] || {}).name || k.replace(/^lp:/, "");
+  let a = store.get("rlcs.m.a", X.teams[0]), b = store.get("rlcs.m.b", X.teams[1]);
+  if (!(a in idx)) a = X.teams[0]; if (!(b in idx) || b === a) b = X.teams.find((t) => t !== a);
+  let bo = store.get("rlcs.m.bo", D.settings.default_best_of), lan = false, playoff = false, intlManual = null;
+
+  const list = el("datalist", { id: "mteams" }, ...X.teams.map((t) => el("option", { value: t })));
+  const ia = el("input", { list: "mteams", value: a, "aria-label": "Team A", class: "teamin" });
+  const ib = el("input", { list: "mteams", value: b, "aria-label": "Team B", class: "teamin" });
+  const swap = el("button", { text: "⇄", "aria-label": "Swap teams", title: "Swap teams" });
+  const seg = el("div", { class: "seg", role: "group", "aria-label": "Best of" },
+    ...[3, 5, 7].map((n) => el("button", { "data-bo": n, text: `Bo${n}` })));
+  const cLan = el("input", { type: "checkbox", id: "mlan" }), cPo = el("input", { type: "checkbox", id: "mpo" }), cIntl = el("input", { type: "checkbox", id: "mintl" });
+  const out = el("div", { class: "mresult" });
+  box.append(list,
+    el("div", { class: "form-row" }, ia, swap, ib),
+    el("div", { class: "form-row", style: "margin-top:10px" }, seg,
+      el("label", { class: "check" }, cLan, document.createTextNode("LAN")),
+      el("label", { class: "check" }, cPo, document.createTextNode("Playoffs")),
+      el("label", { class: "check" }, cIntl, document.createTextNode("International"))),
+    out);
+
+  const pick = (input, fallback) => {
+    const v = input.value.trim().toLowerCase();
+    return X.teams.find((t) => t.toLowerCase() === v) || X.teams.find((t) => t.toLowerCase().startsWith(v) && v.length >= 2) || fallback;
+  };
+  function render() {
+    for (const btn of seg.querySelectorAll("button")) btn.setAttribute("aria-pressed", String(+btn.dataset.bo === bo));
+    const auto = X.region[a] !== X.region[b];
+    const intl = lan || (intlManual ?? auto);
+    cIntl.checked = intl; cIntl.disabled = lan;
+    const s = X.slopes, shift = s.is_lan * lan + s.is_international * intl + s.is_playoff * playoff + s.best_of * (bo - X.base_best_of);
+    const cal = (z) => 1 / (1 + Math.exp(-(X.calibration[0] * (z + shift) + X.calibration[1])));
+    const pab = cal(X.logits[idx[a]][idx[b]]), pba = cal(X.logits[idx[b]][idx[a]]);
+    const game = (pab + 1 - pba) / 2, series = (seriesProb(pab, bo) + 1 - seriesProb(pba, bo)) / 2;
+    const fav = series >= 0.5 ? a : b;
+    const side = (t, p) => el("div", { class: "mside" }, el("div", { class: "mteam" }, teamLink(t)),
+      el("div", { class: "big num", text: pct(p) }),
+      el("div", { class: "small", text: `${X.lineups[t].map(nameOf).join(", ")}` }),
+      el("div", { class: "small", text: `${X.region[t]} · rating ${X.strength[t].toFixed(0)}` }));
+    out.replaceChildren(
+      el("div", { class: "mrow" }, side(a, series), el("div", { class: "vs", text: "vs" }), side(b, 1 - series)),
+      el("div", { class: "split", role: "img", "aria-label": `${a} ${pct(series)}, ${b} ${pct(1 - series)}` },
+        el("div", { style: `flex:${series};background:${color(0)}` }), el("div", { style: `flex:${1 - series};background:${color(1)}` })),
+      el("div", { class: "pickline" }, el("span", { class: "small", text: "Predicted series winner: " }),
+        el("strong", { text: `${fav} (${pct(Math.max(series, 1 - series))})` })),
+      el("div", { class: "small", text: `Each game: ${a} ${pct(game)} – ${pct(1 - game)} ${b}. Series chances are for a best of ${bo}.` }));
+    store.set("rlcs.m.a", a); store.set("rlcs.m.b", b); store.set("rlcs.m.bo", bo);
+  }
+  const change = (which) => () => {
+    const t = pick(which === "a" ? ia : ib, which === "a" ? a : b);
+    if (which === "a") { if (t !== b) a = t; ia.value = a; } else { if (t !== a) b = t; ib.value = b; }
+    intlManual = null; render();
+  };
+  ia.addEventListener("change", change("a")); ib.addEventListener("change", change("b"));
+  ia.addEventListener("focus", () => ia.select()); ib.addEventListener("focus", () => ib.select());
+  swap.addEventListener("click", () => { [a, b] = [b, a]; ia.value = a; ib.value = b; render(); });
+  for (const btn of seg.querySelectorAll("button")) btn.addEventListener("click", () => { bo = +btn.dataset.bo; render(); });
+  cLan.addEventListener("change", () => { lan = cLan.checked; render(); });
+  cPo.addEventListener("change", () => { playoff = cPo.checked; render(); });
+  cIntl.addEventListener("change", () => { intlManual = cIntl.checked; render(); });
+  window.setMatchup = (na, nb) => {
+    if (na in idx) a = na; if (nb in idx && nb !== a) b = nb; else if (b === a) b = X.teams.find((t) => t !== a);
+    ia.value = a; ib.value = b; intlManual = null; render();
+  };
+  render();
+})();
+
+// ---------------- Match history ----------------
+const seasons = [...new Set(ROWS.map((m) => m.season))].sort().reverse();
+$("hseason").append(el("option", { value: "", text: "All seasons" }), ...seasons.map((s) => el("option", { value: s, text: s })));
+$("hhint").textContent = `All ${ROWS.length.toLocaleString()} finished RLCS series on Liquipedia since ${seasons[seasons.length - 1]}. ` +
+  `From ${REC ? REC.test_season : "the test season"} on, the model's pick (made without seeing the result) is shown too. Click a row for game scores.`;
+function historyRender(limit) {
+  const q = $("hsearch").value.trim().toLowerCase(), season = $("hseason").value, only = $("hpred").checked;
+  const rows = ROWS.filter((m) => (!season || m.season === season) && (!only || m.pred)
+    && (!q || m.a.toLowerCase().includes(q) || m.b.toLowerCase().includes(q) || m.event.toLowerCase().includes(q)));
+  const body = $("hbody"); body.replaceChildren();
+  for (const m of rows.slice(0, limit)) {
+    const p = pick(m);
+    const tr = el("tr", { class: "clickable", tabindex: "0" },
+      el("td", { class: "small nowrap", text: whenText(m.date) }),
+      el("td", {}, scoreLine(m), el("div", { class: "small", text: `${m.event}${m.stage ? " · " + m.stage : ""}` })),
+      el("td", {}, p ? el("div", {}, el("div", { text: `${p.team} ${pct(p.p)}` }), p.right == null ? "" : verdict(p.right))
+        : el("span", { class: "small", text: "–" })));
+    expandable(tr, m, 3);
+    body.append(tr);
+  }
+  $("hempty").hidden = rows.length > 0;
+  $("hcount").textContent = `${rows.length.toLocaleString()} series`;
+  $("hmore").hidden = limit >= rows.length;
+  $("hmore").textContent = `Show more (${(rows.length - Math.min(limit, rows.length)).toLocaleString()} left)`;
+}
+const historyPager = pager("h", historyRender);
+for (const id of ["hsearch", "hseason", "hpred"]) $(id).addEventListener(id === "hsearch" ? "input" : "change", () => historyPager.reset());
+historyPager.reset();
+
+// ---------------- Player/Team trends ----------------
+const teamChart = makeChart({
+  root: $("teamchart"), history: D.history, ids: D.teams.map((t) => t.team_id), noun: "team", storeKey: "rlcs.teams",
+  label: (id) => id, find: (v) => (D.teams.find((t) => t.team_id.toLowerCase() === v.toLowerCase()) || {}).team_id,
+  onChange: () => teamRanks.draw() });
+$("formhead").textContent = `Last ${D.settings.form_days} days`;
+$("rankhint").textContent = `${D.teams.length} teams that played recently, rated on their latest lineup. Click a team to add it to the chart. Team lines are a median over each team's last ${D.settings.smooth} series, so one series with a stand-in doesn't spike them.`;
+const teamRanks = makeRankings({
+  prefix: "", rows: D.teams,
+  matches: (t, q) => t.team_name.toLowerCase().includes(q) || (t.players || "").toLowerCase().includes(q),
+  cells: (t, region) => [
+    el("td", { class: "r num", text: region ? t.rank_in_region : t.rank }),
+    el("td", {}, el("div", { class: "namerow" }, teamLink(t.team_id, t.team_name), chartToggle(teamChart, t.team_id)),
+      el("div", { class: "small", text: t.players || "" })),
+    el("td", { text: t.region || "" }),
+    el("td", { class: "r num", text: t.rating != null ? t.rating.toFixed(0) : "–" }),
+    el("td", { class: "r num", text: t.games_recent ? `${pct(t.win_rate_recent)} of ${t.games_recent}` : "–" })] });
+
+const playerChart = makeChart({
+  root: $("playerchart"), history: D.player_history, ids: D.players.map((p) => p.player_key), noun: "player",
+  storeKey: "rlcs.players", label: (id) => (playerByKey[id] || {}).name || id,
+  find: (v) => (D.players.find((p) => p.name.toLowerCase() === v.toLowerCase()) || {}).player_key,
+  onChange: () => playerRanks.draw() });
+$("prankhint").textContent = `${D.players.length} players who played recently. A player's rating follows them, not the team: when someone changes teams, their rating goes with them. Click a player to add them to the chart.`;
+const playerRanks = makeRankings({
+  prefix: "p", rows: D.players,
+  matches: (p, q) => p.name.toLowerCase().includes(q) || (p.team_id || "").toLowerCase().includes(q),
+  cells: (p, region) => [
+    el("td", { class: "r num", text: region ? p.rank_in_region : p.rank }),
+    el("td", {}, chartButton(playerChart, p.player_key, p.name), el("div", { class: "small", text: p.team_id || "" })),
+    el("td", { text: p.region || "" }),
+    el("td", { class: "r num", text: p.rating.toFixed(0) }),
+    el("td", { class: "r num", text: p.series })] });
+teamRanks.draw(); playerRanks.draw();
+
+let trendMode = store.get("rlcs.trend", "teams");
+function showTrend() {
+  for (const b of $("slicer").querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.mode === trendMode));
+  $("trend-teams").hidden = trendMode !== "teams"; $("trend-players").hidden = trendMode !== "players";
+  (trendMode === "teams" ? teamChart : playerChart).draw();
+}
+for (const b of $("slicer").querySelectorAll("button"))
+  b.addEventListener("click", () => { trendMode = b.dataset.mode; store.set("rlcs.trend", trendMode); showTrend(); });
+
+// ---------------- About ----------------
+(function about() {
+  const A = D.about, box = $("about");
+  const h = (t) => el("h3", { text: t }), p = (t) => el("p", { text: t });
+  const acc = REC ? ` On the ${REC.test_season} season, which it never saw while being built, it picked the winner of ${pct(REC.series_accuracy, 1)} of series and ${pct(REC.game_accuracy, 1)} of individual games.` : "";
+  box.append(
+    h("What it does"),
+    p(`Predicts pro Rocket League (RLCS) matches: the chance each team wins a single game, and the chance it wins the whole series (best of 3, 5 or 7).${acc}`),
+    h("The data"),
+    p(`Every RLCS result on Liquipedia from ${A.first_season} to ${A.last_season}: ${A.series.toLocaleString()} series, ${A.games.toLocaleString()} games and ${A.players.toLocaleString()} players. Replays from ballchasing.com show exactly which three players were on the field; when a game has no replay, the team's listed starting three from Liquipedia is used.`),
+    h("How it was trained"),
+    p(`1. Player ratings. Every player has their own Elo rating, and a team's rating is the average of its three players. After each series the winners gain points and the losers lose the same amount, more for an upset, a bigger goal margin or a bigger event. International events link the regions, so a rating means the same in every region. New players start below average and move faster for their first ${A.provisional_games} games, ratings drift ${pct(A.offseason)} back toward average each offseason, and slowly during long breaks. These settings were tuned to predict the ${A.tune.join(", ")} seasons as well as possible.`),
+    p(`2. Match facts. For every series, ${A.features} facts known before it started: the rating gap, each team's strongest and weakest player, experience, recent form and goal difference, momentum, how long the trio has played together, rest days, head-to-head record, and the event type (LAN, international, playoffs, best-of). Nothing from the match itself, or after it, is ever used.`),
+    p(`3. The model. A ${A.model} regression learns how much each fact matters, then a calibration step makes the percentages honest (70% should win about 70% of the time). It was chosen and tested by training on past seasons and predicting the next one, never the other way round. The ${A.holdout.join(", ")} season was held back until the very end as a final test. The live model is retrained every day on all results.`),
+    h("How it predicts a match"),
+    p("It takes each team's expected lineup (the starting three listed for that event on Liquipedia, otherwise whoever played the team's latest game) and their ratings on the match date, works out the match facts, and the model gives the chance of winning one game. A best-of formula turns that into the series chance: for example, a team with a 60% chance per game wins a best of 5 about 68% of the time and a best of 7 about 71%."),
+    p("For scheduled matches the teams are in Liquipedia's order; the first-listed team is usually the higher seed, and the model has learned that this matters a little. The matchup tool on the Predictions page averages both orders, since there the order is arbitrary."),
+    h("What it can't know"),
+    p("Late stand-ins or illness not yet on Liquipedia, game updates that change how teams play, travel and jet lag, or a team with nothing left to play for. Bookmakers' odds react to that kind of news; this model only sees results and rosters."),
+    h("Updates"),
+    p("A daily job downloads new results, updates every rating, retrains the model and rebuilds this page. The dot on the Performance page turns amber if a daily update was missed."));
+})();
+
+// ---------------- Team profiles ----------------
+const teamInfo = Object.fromEntries(D.teams.map((t) => [t.team_id, t]));
+const ALLTEAMS = [...new Set([...D.teams.map((t) => t.team_id), ...M.teams])];
+$("allteams").append(...ALLTEAMS.map((t) => el("option", { value: t })));
+$("teamfind").addEventListener("change", () => {
+  const v = $("teamfind").value.trim().toLowerCase();
+  const t = ALLTEAMS.find((x) => x.toLowerCase() === v) || ALLTEAMS.find((x) => x.toLowerCase().includes(v) && v.length >= 2);
+  if (t) location.hash = "team=" + encodeURIComponent(t);
+  $("teamfind").value = "";
+});
+function kpi(label, value, sub) {
+  return el("div", { class: "card kpi" }, el("div", { class: "label", text: label }),
+    el("div", { class: "value num", text: value }), el("div", { class: "sub", text: sub || "" }));
+}
+const wl = (won) => el("span", { class: "wl " + (won ? "good" : "bad"), text: won ? "W" : "L" });
+
+function renderTeam(name) {
+  if (!ALLTEAMS.includes(name)) name = (D.teams[0] || {}).team_id || ALLTEAMS[0];
+  store.set("rlcs.team", name);
+  const box = $("profile"); box.replaceChildren();
+  const info = teamInfo[name], X = D.matchups, inPredictor = X && X.teams.includes(name);
+  const mine = ROWS.filter((m) => m.a === name || m.b === name).map((m) => {
+    const isA = m.a === name;
+    return { m, opp: isA ? m.b : m.a, won: m.winner ? m.winner === (isA ? "a" : "b") : null,
+             gf: isA ? m.ga : m.gb, gag: isA ? m.gb : m.ga };
+  });
+  const counted = mine.filter((r) => r.won != null && !r.m.ff);
+
+  // header
+  const predictBtn = el("button", { text: "Predict a match for this team" });
+  predictBtn.addEventListener("click", () => {
+    const other = X.teams.find((t) => t !== name);
+    setMatchup(name, other); location.hash = "predictions";
+    setTimeout(() => document.querySelector("#matchup .teamin:last-of-type").focus(), 50);
+  });
+  box.append(el("div", { class: "phead" },
+    el("div", {}, el("h1", { text: name }),
+      el("div", { class: "hint", text: info
+        ? `${info.region} · #${info.rank} of ${D.teams.length} active teams · #${info.rank_in_region} in ${info.region} · last played ${fmtDate(info.last_played)}`
+        : `Not active in the last ${D.settings.active_days} days, so it has no current rating. Results and head-to-head below.` })),
+    inPredictor ? predictBtn : ""));
+
+  // headline numbers
+  const latestSeason = counted.length ? counted[0].m.season : null;
+  const season = counted.filter((r) => r.m.season === latestSeason);
+  const sw = season.filter((r) => r.won).length;
+  box.append(el("div", { class: "kpis" },
+    kpi("Rating", info && info.rating != null ? info.rating.toFixed(0) : "–", info ? `best player ${info.best_player_rating.toFixed(0)}` : "no recent games"),
+    kpi("Rank", info ? `#${info.rank}` : "–", info ? `#${info.rank_in_region} in ${info.region}` : ""),
+    kpi(latestSeason ? `${latestSeason} season` : "Season", latestSeason ? `${sw}–${season.length - sw}` : "–", "series won–lost"),
+    kpi(`Last ${D.settings.form_days} days`, info && info.games_recent ? pct(info.win_rate_recent) : "–",
+        info && info.games_recent ? `of ${info.games_recent} games won` : "no games")));
+
+  // roster
+  const keys = inPredictor ? X.lineups[name] : null;
+  const roster = el("div", { class: "card" }, el("h3", { text: "Current roster", style: "margin-top:0" }));
+  if (keys) {
+    const tb = el("tbody");
+    for (const k of keys) {
+      const p = playerByKey[k];
+      tb.append(el("tr", {}, el("td", { text: p ? p.name : k.replace(/^lp:/, "") }),
+        el("td", { class: "r num", text: p ? p.rating.toFixed(0) : "–" }),
+        el("td", { class: "r num small", text: p ? `#${p.rank} of ${D.players.length}` : "" }),
+        el("td", { class: "r num small", text: p ? `${p.series} series` : "" })));
+    }
+    roster.append(el("table", {}, el("thead", {}, el("tr", {}, el("th", { text: "Player" }), el("th", { class: "r", text: "Rating" }),
+      el("th", { class: "r", text: "Player rank" }), el("th", { class: "r", text: "Experience" }))), tb),
+      el("div", { class: "small", text: "The three who played the team's latest game. The team rating is their average." }));
+  } else {
+    roster.append(el("div", { class: "small", text: info ? info.players : "No recent lineup." }));
+  }
+  const top = el("div", { class: "grid2" }, roster);
+  // rating chart
+  const chartBox = el("div", {});
+  if (D.history[name]) {
+    top.append(el("div", {}, chartBox));
+    box.append(top);
+    makeChart({ root: chartBox, history: { [name]: D.history[name] }, ids: [name], fixed: [name], noun: "team",
+      storeKey: "rlcs.profile", label: (id) => id, find: () => null, onChange: () => {} }).draw();
+  } else box.append(top);
+
+  // upcoming
+  const up = D.upcoming.filter((m) => m.team_a_id === name || m.team_b_id === name);
+  if (up.length) {
+    const ul = el("div", { class: "card" });
+    for (const m of up) {
+      const isA = m.team_a_id === name, p = isA ? m.p_a_series : 1 - m.p_a_series;
+      ul.append(el("div", { class: "uprow" }, el("span", { class: "small nowrap", text: whenText(m.date.slice(0, 16), !!m.date_has_time) }),
+        el("span", {}, document.createTextNode("vs "), teamLink(isA ? m.team_b_id : m.team_a_id)),
+        el("strong", { class: "num", text: `${pct(p)} to win` }), el("span", { class: "small", text: `${m.event_name || ""} · Bo${m.best_of}` })));
+    }
+    box.append(el("h3", { text: "Upcoming" }), ul);
+  }
+
+  // results by season
+  const seasonsPlayed = [...new Set(mine.map((r) => r.m.season))].sort().reverse();
+  const sel = el("select", { "aria-label": "Season" }, ...seasonsPlayed.map((s) => el("option", { value: s, text: s })));
+  const body = el("tbody"), more = el("button", { class: "more", hidden: "" });
+  let limit = 25;
+  const drawResults = () => {
+    const rows = mine.filter((r) => r.m.season === sel.value);
+    body.replaceChildren();
+    for (const r of rows.slice(0, limit)) {
+      const p = pick(r.m);
+      const tr = el("tr", { class: "clickable", tabindex: "0" },
+        el("td", { class: "small nowrap", text: whenText(r.m.date) }),
+        el("td", {}, r.won == null ? el("span", { class: "small", text: "–" }) : wl(r.won),
+          el("span", { class: "num", text: r.m.ff ? "  FF" : `  ${r.gf ?? "–"}–${r.gag ?? "–"}` })),
+        el("td", {}, document.createTextNode("vs "), teamLink(r.opp), el("div", { class: "small", text: `${r.m.event}${r.m.stage ? " · " + r.m.stage : ""}` })),
+        el("td", {}, p ? el("div", {}, el("div", { text: `${p.team} ${pct(p.p)}` }), p.right == null ? "" : verdict(p.right)) : el("span", { class: "small", text: "–" })));
+      expandable(tr, r.m, 4);
+      body.append(tr);
+    }
+    more.hidden = limit >= rows.length;
+    more.textContent = `Show more (${rows.length - Math.min(limit, rows.length)} left)`;
+  };
+  sel.addEventListener("change", () => { limit = 25; drawResults(); });
+  more.addEventListener("click", () => { limit += 25; drawResults(); });
+  box.append(el("h3", { text: "Results" }), el("div", { class: "controls" }, sel),
+    el("div", { class: "card tablewrap" }, el("table", {}, el("thead", {}, el("tr", {}, el("th", { text: "Date" }), el("th", { text: "Result" }),
+      el("th", { text: "Opponent" }), el("th", { text: "Model's pick" }))), body), more));
+  drawResults();
+
+  // head-to-head and season-by-season
+  const h2h = new Map();
+  for (const r of counted) {
+    const o = h2h.get(r.opp) || { sw: 0, sl: 0, gw: 0, gl: 0, last: "" };
+    r.won ? o.sw++ : o.sl++; o.gw += r.gf || 0; o.gl += r.gag || 0;
+    if (r.m.date > o.last) o.last = r.m.date;
+    h2h.set(r.opp, o);
+  }
+  const opps = [...h2h.entries()].sort((a, b) => (b[1].sw + b[1].sl) - (a[1].sw + a[1].sl) || b[1].last.localeCompare(a[1].last));
+  const hbody = el("tbody"), hmore = el("button", { class: "more", hidden: "" });
+  let hlimit = 10;
+  const drawH2H = () => {
+    hbody.replaceChildren();
+    for (const [opp, o] of opps.slice(0, hlimit)) {
+      const cells = [el("td", {}, teamLink(opp)), el("td", { class: "r num", text: `${o.sw}–${o.sl}` }),
+        el("td", { class: "r num", text: `${o.gw}–${o.gl}` }), el("td", { class: "small nowrap", text: whenText(o.last) })];
+      const go = el("button", { class: "linkbtn", text: "Predict" });
+      if (inPredictor && X.teams.includes(opp)) go.addEventListener("click", () => { setMatchup(name, opp); location.hash = "predictions"; });
+      else go.hidden = true;
+      hbody.append(el("tr", {}, ...cells, el("td", { class: "r" }, go)));
+    }
+    hmore.hidden = hlimit >= opps.length;
+    hmore.textContent = `Show all ${opps.length} opponents`;
+  };
+  hmore.addEventListener("click", () => { hlimit = opps.length; drawH2H(); });
+  drawH2H();
+  const bySeason = el("tbody");
+  for (const s of seasonsPlayed) {
+    const rs = counted.filter((r) => r.m.season === s), w = rs.filter((r) => r.won).length;
+    const gw = rs.reduce((a, r) => a + (r.gf || 0), 0), gl = rs.reduce((a, r) => a + (r.gag || 0), 0);
+    bySeason.append(el("tr", {}, el("td", { text: s }), el("td", { class: "r num", text: `${w}–${rs.length - w}` }),
+      el("td", { class: "r num", text: `${gw}–${gl}` }), el("td", { class: "r num", text: rs.length ? pct(w / rs.length) : "–" })));
+  }
+  box.append(el("div", { class: "grid2" },
+    el("div", {}, el("h3", { text: "Head-to-head" }), el("p", { class: "hint", text: "Every opponent, most meetings first. Series and games won–lost." }),
+      el("div", { class: "card tablewrap" }, el("table", {}, el("thead", {}, el("tr", {}, el("th", { text: "Opponent" }),
+        el("th", { class: "r", text: "Series" }), el("th", { class: "r", text: "Games" }), el("th", { text: "Last met" }), el("th", {}))), hbody), hmore)),
+    el("div", {}, el("h3", { text: "By season" }), el("p", { class: "hint", text: "Series and games won–lost, forfeits excluded." }),
+      el("div", { class: "card tablewrap" }, el("table", {}, el("thead", {}, el("tr", {}, el("th", { text: "Season" }),
+        el("th", { class: "r", text: "Series" }), el("th", { class: "r", text: "Games" }), el("th", { class: "r", text: "Series won" }))), bySeason)))));
+  window.scrollTo(0, 0);
+}
+
+// ---------------- pages ----------------
+const PAGES = ["performance", "predictions", "teams", "history", "trends", "about"];
+function route() {           // #performance, #predictions, ... or #team=<name>
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (h.startsWith("team=")) showPage("teams", h.slice(5)); else showPage(h);
+}
+function showPage(name, team) {
+  if (!PAGES.includes(name)) name = "performance";
+  for (const pg of PAGES) $("page-" + pg).hidden = pg !== name;
+  for (const b of document.querySelectorAll(".tabs button")) b.setAttribute("aria-selected", String(b.dataset.page === name));
+  if (name === "performance") drawCalibration();
+  if (name === "trends") showTrend();
+  if (name === "teams") renderTeam(team || store.get("rlcs.team", null));
+}
+for (const b of document.querySelectorAll(".tabs button")) b.addEventListener("click", () => {
+  location.hash = b.dataset.page === "teams" ? "team=" + encodeURIComponent(store.get("rlcs.team", (D.teams[0] || {}).team_id || "")) : b.dataset.page;
+});
+window.addEventListener("hashchange", route);
+route();
+$("foot").append(`Page built ${new Date(D.built_at).toLocaleString()}. Match data from `,
+  el("a", { href: "https://liquipedia.net/rocketleague/", text: "Liquipedia", rel: "noopener" }),
+  " (CC BY-SA 3.0) and ", el("a", { href: "https://ballchasing.com", text: "ballchasing.com", rel: "noopener" }),
+  ". Fan project, not affiliated with Psyonix, Epic Games or RLCS. Predictions are estimates, not betting advice.");
+let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { const h = decodeURIComponent(location.hash.slice(1)); if (!h.startsWith("team=")) route(); }, 150); });
+</script>
+</body>
+</html>
