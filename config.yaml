@@ -182,3 +182,6 @@ server:                       # GitHub Actions wakes up every 30 minutes; these 
   hours_before_event: 6       # start refreshing this long before an event's first day
   hours_after_event: 6        # and keep going this long after its last day ends
   hours_before_match: 3       # also refresh when a known match starts within this many hours
+  # GitHub's own schedule has proved unreliable, so each run also starts the next one after a wait:
+  chain_wait_minutes_busy: 25   # while an event or match is near
+  chain_wait_minutes_idle: 330  # otherwise (5.5 h: under hours_before_event and GitHub's 6 h job limit)
