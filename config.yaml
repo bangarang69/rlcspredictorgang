@@ -171,6 +171,6 @@ run_all:
   details_max_calls: 900      # per scheduled run; the free ballchasing key allows 1000 detail calls/hour
   evaluate: false             # re-run the Phase 4 holdout report every run (not needed day to day)
 publish:
-  enabled: false              # true: every run pushes the dashboard to GitHub for the website (python -m src.publish)
+  enabled: true               # true: every run pushes the dashboard to GitHub for the website (python -m src.publish)
   remote: "origin"            # the GitHub remote
   branch: "site"              # Vercel's production branch; holds only index.html, replaced on every publish
