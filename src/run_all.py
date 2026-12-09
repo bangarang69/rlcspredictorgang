@@ -74,7 +74,9 @@ def main():
         # Needed for the dashboard's track record; optional so a failure here still refreshes the page.
         step("evaluation (holdout predictions missing)", ["src.models.evaluate"], required=False)
     step("predict upcoming", ["src.predict"])
+    step("bookmaker odds", ["src.odds"], required=False)   # optional: the page simply shows no market odds
     step("Power BI tables", ["src.powerbi"])
+    step("team logos", ["src.ingest.logos"], required=False)   # optional: the page shows names without logos
     step("dashboard", ["src.dashboard"])
     step("match window", ["src.match_window", "--write"], required=False)   # tells the server when to refresh
     if load_config()["publish"]["enabled"]:

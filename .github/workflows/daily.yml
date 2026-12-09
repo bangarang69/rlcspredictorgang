@@ -75,12 +75,13 @@ jobs:
         env:
           BALLCHASING_API_KEY: ${{ secrets.BALLCHASING_API_KEY }}
           LIQUIPEDIA_CONTACT: ${{ secrets.LIQUIPEDIA_CONTACT }}   # email for Liquipedia's User-Agent (optional)
+          ODDSPAPI_API_KEY: ${{ secrets.ODDSPAPI_API_KEY }}       # bookmaker odds for upcoming matches (optional)
         run: python -W ignore -m src.run_all
 
-      - name: Save the prediction log and match window
+      - name: Save the prediction log, match window and odds
         if: steps.gate.outputs.run == 'true'
         run: |
-          git add data/prediction_log.csv data/match_window.json
+          git add data/prediction_log.csv data/match_window.json $(ls data/odds.json 2>/dev/null)
           if ! git diff --cached --quiet; then
             git commit -m "Prediction log and match window $(date -u '+%F %H:%M') UTC"
             git pull --rebase --quiet
