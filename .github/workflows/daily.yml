@@ -6,7 +6,7 @@ name: Daily update
 
 on:
   schedule:
-    - cron: "0,30 * * * *"    # every 30 minutes (GitHub often starts scheduled runs 5-15 minutes late)
+    - cron: "7,37 * * * *"    # every 30 minutes; off :00/:30, where GitHub drops scheduled runs under load
   workflow_dispatch:          # "Run workflow" button on the Actions tab: always does the full update
 
 concurrency:
