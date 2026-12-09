@@ -2,6 +2,7 @@
 
     python -m src.run_all                 # ingest -> build -> Elo -> features -> models -> predict -> Power BI
     python -m src.run_all --skip-ingest   # rebuild everything from the cached data only (no API calls)
+    python -m src.run_all --no-publish    # build the page but don't push it to the website (GitHub Actions publishes itself)
 
 If an API is down, the ingest step logs the error and the run continues with cached data, so
 the dashboard still refreshes. Any later failure stops the run with a non-zero exit code
@@ -49,6 +50,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--skip-ingest", action="store_true", help="no API calls; use cached data")
     parser.add_argument("--no-details", action="store_true", help="skip the per-replay stats download (off by default in config.yaml)")
+    parser.add_argument("--no-publish", action="store_true", help="build the page but don't publish it")
     parser.add_argument("--evaluate", action="store_true", help="also re-run the holdout evaluation report")
     args = parser.parse_args()
     cfg = load_config()["run_all"]
@@ -79,7 +81,7 @@ def main():
     step("team logos", ["src.ingest.logos"], required=False)   # optional: the page shows names without logos
     step("dashboard", ["src.dashboard"])
     step("match window", ["src.match_window", "--write"], required=False)   # tells the server when to refresh
-    if load_config()["publish"]["enabled"]:
+    if load_config()["publish"]["enabled"] and not args.no_publish:
         # Optional: a network or GitHub problem should not fail the run; the page is still built locally.
         step("publish website", ["src.publish"], required=False)
     log.info("Pipeline finished in %.1f min", (time.time() - t0) / 60)

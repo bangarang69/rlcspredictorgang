@@ -173,7 +173,13 @@ For a refresh right now, use the "Run workflow" button (it always does the full 
 - The downloaded data (`data/raw`, about 1 GB) is kept in the GitHub Actions cache between runs. If the cache is
   ever gone (GitHub drops entries unused for 7 days), the next run downloads everything again, which takes hours.
 - After each run the prediction log and `data/match_window.json` are committed to `main`: `git pull` to get them locally.
-- Run it by hand: Actions tab → "Daily update" → "Run workflow". The run log is kept as an artifact for 14 days.
+- Run it by hand: Actions tab → "Stats update" → "Run workflow". The run log is kept as an artifact for 14 days.
+- **Layout changes go live on their own.** Merging a change to the page (`src/dashboard_template.html`,
+  `src/dashboard.py` or `assets/`) to `main` starts `.github/workflows/layout.yml` ("Layout deploy"), which rebuilds
+  the page from the numbers the last stats update saved and publishes it in a couple of minutes, without
+  re-running the pipeline. The stats update always publishes with the newest layout on `main`, so the two never
+  undo each other. If the page needs a new table the last stats update didn't build, the layout deploy fails;
+  the next stats update (or its "Run workflow" button) publishes it instead.
 - Use either this or the Mac/Windows schedule, not both: two machines publishing would overwrite each other.
   (`python -m src.schedule_mac uninstall` removes the Mac job.)
 - Uses `requirements-lock.txt` (exact versions) and Python 3.9, the same as the local environment.
