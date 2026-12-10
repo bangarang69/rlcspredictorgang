@@ -3,12 +3,26 @@
   "request_limit": 250,
   "request_count": 9,
   "month": "2026-12",
-  "checked_at": "2026-12-10T09:50:31Z"
+  "checked_at": "2026-12-10T10:21:45Z"
  },
  "month": "2026-12",
- "requests_used": 9,
- "fetched_at": "2026-12-10T06:11:49Z",
+ "requests_used": 11,
+ "fetched_at": "2026-12-10T10:21:45Z",
  "matches": [
+  {
+   "fixture_id": "od594002003535741",
+   "start": "2026-12-10T15:00:43.000Z",
+   "tournament": "RLCS Club Championship 2027 - Kick-Off",
+   "team1": "Team Falcons",
+   "team2": "Ninjas in Pyjamas",
+   "odds": {
+    "pinnacle": {
+     "p1": 1.1,
+     "p2": 5.31,
+     "changed_at": "2026-12-10T07:16:03.202Z"
+    }
+   }
+  },
   {
    "fixture_id": "od594002003535744",
    "start": "2026-12-10T15:00:43.000Z",
@@ -17,9 +31,9 @@
    "team2": "Twisted Minds",
    "odds": {
     "pinnacle": {
-     "p1": 1.5,
-     "p2": 2.45,
-     "changed_at": "2026-12-10T06:08:46.532Z"
+     "p1": 1.358,
+     "p2": 2.89,
+     "changed_at": "2026-12-10T10:06:37.344Z"
     }
    }
   },
@@ -31,9 +45,9 @@
    "team2": "Team Vitality",
    "odds": {
     "pinnacle": {
-     "p1": 3.87,
-     "p2": 1.2,
-     "changed_at": "2026-12-10T06:09:03.820Z"
+     "p1": 3.55,
+     "p2": 1.238,
+     "changed_at": "2026-12-10T09:03:26.879Z"
     }
    }
   },
@@ -73,9 +87,9 @@
    "team2": "M80",
    "odds": {
     "pinnacle": {
-     "p1": 2.9,
-     "p2": 1.357,
-     "changed_at": "2026-12-10T06:09:22.328Z"
+     "p1": 3.74,
+     "p2": 1.214,
+     "changed_at": "2026-12-10T09:22:45.057Z"
     }
    }
   },
@@ -101,9 +115,9 @@
    "team2": "PCS Stride",
    "odds": {
     "pinnacle": {
-     "p1": 1.083,
-     "p2": 5.73,
-     "changed_at": "2026-12-10T06:09:32.229Z"
+     "p1": 1.175,
+     "p2": 4.11,
+     "changed_at": "2026-12-10T09:27:08.147Z"
     }
    }
   },
@@ -115,9 +129,9 @@
    "team2": "Wildcard",
    "odds": {
     "pinnacle": {
-     "p1": 1.625,
-     "p2": 2.19,
-     "changed_at": "2026-12-10T06:09:52.589Z"
+     "p1": 1.469,
+     "p2": 2.53,
+     "changed_at": "2026-12-10T09:02:17.481Z"
     }
    }
   },
@@ -157,9 +171,9 @@
    "team2": "Wolves",
    "odds": {
     "pinnacle": {
-     "p1": 1.083,
-     "p2": 5.73,
-     "changed_at": "2026-12-10T06:10:02.491Z"
+     "p1": 1.063,
+     "p2": 6.39,
+     "changed_at": "2026-12-10T09:02:07.024Z"
     }
    }
   }
