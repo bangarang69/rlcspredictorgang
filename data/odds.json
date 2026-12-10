@@ -3,25 +3,10 @@
   "request_limit": 250,
   "request_count": 6,
   "month": "2026-12",
-  "checked_at": "2026-12-10T01:32:59Z"
+  "checked_at": "2026-12-10T02:03:34Z"
  },
  "month": "2026-12",
- "requests_used": 6,
- "fetched_at": "2026-12-09T21:51:11Z",
- "matches": [
-  {
-   "fixture_id": "od594002003525299",
-   "start": "2026-12-09T22:00:00.000Z",
-   "tournament": "RLCS Club Championship 2027 - Kick-Off",
-   "team1": "Ninjas in Pyjamas",
-   "team2": "Spacestation Gaming",
-   "odds": {
-    "pinnacle": {
-     "p1": 2.57,
-     "p2": 1.454,
-     "changed_at": "2026-12-09T20:26:58.197Z"
-    }
-   }
-  }
- ]
+ "requests_used": 7,
+ "fetched_at": "2026-12-10T02:03:34Z",
+ "matches": []
 }
