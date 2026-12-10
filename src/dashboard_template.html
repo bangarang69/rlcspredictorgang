@@ -59,6 +59,7 @@ button:hover { background: var(--hover); }
 .empty { color: var(--ink-2); padding: 20px 0; text-align: center; }
 /* upcoming */
 .matches { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.match .when { font-weight: 700; font-size: 15px; }
 .match .meta { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
 .match .teams { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
 .match .teams span:last-child { text-align: right; }
@@ -132,6 +133,14 @@ h3 { font-size: 15px; margin: 24px 0 4px; }
 .ring { display: flex; align-items: center; gap: 16px; }
 .ring .label { font-weight: 650; font-size: 15px; }
 .ring .sub { color: var(--ink-2); font-size: 12px; margin-top: 2px; }
+.form { margin-top: 12px; }
+.formhead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.formhead .label { font-weight: 650; font-size: 15px; }
+.pips { display: flex; gap: 4px; margin: 10px 0 4px; }
+.pip { flex: 1 1 0; min-width: 6px; max-width: 22px; height: 22px; border-radius: 4px; }
+.pip.w { background: var(--good); } .pip.l { background: var(--bad); }
+.pip:hover, .pip:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.formaxis { display: flex; justify-content: space-between; color: var(--muted); }
 svg text.ringval { fill: var(--ink); font-size: 21px; font-weight: 700; }
 tr.clickable { cursor: pointer; }
 tr.clickable:focus-visible { outline: 2px solid var(--s1); outline-offset: -2px; }
@@ -214,6 +223,11 @@ tr.detail:hover { background: none; }
       <h2>Model accuracy</h2>
       <p class="hint" id="acchint"></p>
       <div class="rings" id="rings"></div>
+      <div class="card form" id="form" hidden>
+        <div class="formhead"><span class="label">Recent form</span><span class="small" id="formsum"></span></div>
+        <div class="pips" id="pips" role="list"></div>
+        <div class="small formaxis"><span>Older</span><span>Newest</span></div>
+      </div>
     </section>
     <section>
       <h2>Track record</h2>
@@ -226,7 +240,7 @@ tr.detail:hover { background: none; }
       </div>
       <div class="card tablewrap">
         <table>
-          <thead><tr><th>Date</th><th>Match</th><th>Model's pick</th><th>Result</th></tr></thead>
+          <thead><tr><th>Date</th><th>Match</th><th>Event</th><th>Model's pick</th><th>Result</th></tr></thead>
           <tbody id="tbody"></tbody>
         </table>
         <div class="empty" id="tempty" hidden>No predicted matches match.</div>
@@ -592,6 +606,11 @@ function whenText(d, withTime) {
     { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
   return fmtDate(d.slice(0, 10));
 }
+function kickoffText(d, withTime) {   // upcoming cards: time first, then the date
+  if (!d || d.length <= 10 || !withTime) return whenText(d);
+  const t = new Date(d + (d.length === 16 ? ":00Z" : ""));
+  return `${t.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })} · ${t.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}`;
+}
 function pick(m) {               // the model's favourite for a predicted series
   if (!m.pred) return null;
   const [ps, pg] = m.pred, aFav = ps >= 0.5;
@@ -691,6 +710,18 @@ if (REC) {
 }
 
 const TRACK = ROWS.filter((m) => m.pred && m.winner && !m.ff);
+(function recentForm() {   // last picks as right/wrong squares, oldest left, newest right
+  const last = TRACK.slice(0, D.settings.form_picks || 30).reverse();
+  if (!last.length) return;
+  const right = last.filter((m) => pick(m).right).length;
+  $("formsum").textContent = `${right} of ${last.length} right (${pct(right / last.length)}) in the last ${last.length} predicted series`;
+  for (const m of last) {
+    const p = pick(m);
+    const tip = `${whenText(m.date)}: ${m.a} vs ${m.b}. Picked ${p.team} ${pct(p.p)}, ${p.right ? "right" : "wrong"}`;
+    $("pips").append(el("span", { class: "pip " + (p.right ? "w" : "l"), role: "listitem", tabindex: "0", title: tip, "aria-label": tip }));
+  }
+  $("form").hidden = false;
+})();
 $("trackhint").textContent = `${TRACK.length.toLocaleString()} predicted series, newest first. Click a row for game scores.`;
 function trackRender(limit) {
   const q = $("tsearch").value.trim().toLowerCase(), f = $("tfilter").value;
@@ -701,10 +732,11 @@ function trackRender(limit) {
     const p = pick(m);
     const tr = el("tr", { class: "clickable", tabindex: "0" },
       el("td", { class: "small nowrap", text: whenText(m.date) }),
-      el("td", {}, scoreLine(m), el("div", { class: "small", text: m.event })),
+      el("td", {}, scoreLine(m)),
+      el("td", { class: "small", text: m.event }),
       el("td", {}, el("div", { text: `${p.team} ${pct(p.p)}` }), el("div", { class: "small", text: `${pct(p.pGame)} per game` })),
       el("td", {}, verdict(p.right), el("div", { class: "small", text: p.gamesN ? `${p.gamesRight} of ${p.gamesN} games right` : "" })));
-    expandable(tr, m, 4);
+    expandable(tr, m, 5);
     body.append(tr);
   }
   $("tempty").hidden = rows.length > 0;
@@ -862,7 +894,8 @@ function stakeOdds(m) {
   for (const m of D.upcoming) {
     const pa = m.p_a_series, pb = 1 - pa, fav = pa >= 0.5 ? m.team_a_id : m.team_b_id;
     grid.append(el("div", { class: "card match" },
-      el("div", { class: "meta", text: `${whenText(m.date.slice(0, 16), !!m.date_has_time)} · ${m.event_name || ""}${m.stage ? " · " + stageText(m.stage) : ""} · Bo${m.best_of}` }),
+      el("div", { class: "when", text: kickoffText(m.date.slice(0, 16), !!m.date_has_time) }),
+      el("div", { class: "meta", text: `${m.event_name || ""}${m.stage ? " · " + stageText(m.stage) : ""} · Bo${m.best_of}` }),
       el("div", { class: "teams" }, teamLink(m.team_a_id), teamLink(m.team_b_id)),
       el("div", { class: "players" }, el("span", { text: m.team_a_players || "" }), el("span", { text: m.team_b_players || "" })),
       el("div", { class: "split", role: "img", "aria-label": `${m.team_a_id} ${pct(pa)}, ${m.team_b_id} ${pct(pb)}` },
