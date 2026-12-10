@@ -3,67 +3,10 @@
   "request_limit": 250,
   "request_count": 15,
   "month": "2026-12",
-  "checked_at": "2026-12-10T22:20:24Z"
+  "checked_at": "2026-12-10T22:52:32Z"
  },
  "month": "2026-12",
- "requests_used": 15,
- "fetched_at": "2026-12-10T18:39:04Z",
- "matches": [
-  {
-   "fixture_id": "od594002003535758",
-   "start": "2026-12-10T19:00:43.000Z",
-   "tournament": "RLCS Club Championship 2027 - Kick-Off",
-   "team1": "Team Vision",
-   "team2": "Wildcard",
-   "odds": {
-    "pinnacle": {
-     "p1": 1.51,
-     "p2": 2.43,
-     "changed_at": "2026-12-10T18:02:22.900Z"
-    }
-   }
-  },
-  {
-   "fixture_id": "od594002003535761",
-   "start": "2026-12-10T19:00:43.000Z",
-   "tournament": "RLCS Club Championship 2027 - Kick-Off",
-   "team1": "All Gamers",
-   "team2": "FaZe",
-   "odds": {
-    "pinnacle": {
-     "p1": 1.288,
-     "p2": 3.23,
-     "changed_at": "2026-12-10T18:03:31.008Z"
-    }
-   }
-  },
-  {
-   "fixture_id": "od594002003535760",
-   "start": "2026-12-10T20:00:43.000Z",
-   "tournament": "RLCS Club Championship 2027 - Kick-Off",
-   "team1": "FUT Esports",
-   "team2": "Manchester City Esports",
-   "odds": {
-    "pinnacle": {
-     "p1": 1.549,
-     "p2": 2.34,
-     "changed_at": "2026-12-10T14:36:17.582Z"
-    }
-   }
-  },
-  {
-   "fixture_id": "od594002003535764",
-   "start": "2026-12-10T20:00:43.000Z",
-   "tournament": "RLCS Club Championship 2027 - Kick-Off",
-   "team1": "Shopify Rebellion",
-   "team2": "Wolves",
-   "odds": {
-    "pinnacle": {
-     "p1": 1.063,
-     "p2": 6.39,
-     "changed_at": "2026-12-10T09:02:07.024Z"
-    }
-   }
-  }
- ]
+ "requests_used": 16,
+ "fetched_at": "2026-12-10T22:52:32Z",
+ "matches": []
 }
