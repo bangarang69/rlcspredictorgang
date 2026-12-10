@@ -3,10 +3,165 @@
   "request_limit": 250,
   "request_count": 7,
   "month": "2026-12",
-  "checked_at": "2026-12-10T05:39:41Z"
+  "checked_at": "2026-12-10T06:11:49Z"
  },
  "month": "2026-12",
- "requests_used": 7,
- "fetched_at": "2026-12-10T02:03:34Z",
- "matches": []
+ "requests_used": 9,
+ "fetched_at": "2026-12-10T06:11:49Z",
+ "matches": [
+  {
+   "fixture_id": "od594002003535744",
+   "start": "2026-12-10T15:00:43.000Z",
+   "tournament": "RLCS Club Championship 2027 - Kick-Off",
+   "team1": "Gentle Mates",
+   "team2": "Twisted Minds",
+   "odds": {
+    "pinnacle": {
+     "p1": 1.5,
+     "p2": 2.45,
+     "changed_at": "2026-12-10T06:08:46.532Z"
+    }
+   }
+  },
+  {
+   "fixture_id": "od594002003535742",
+   "start": "2026-12-10T16:00:43.000Z",
+   "tournament": "RLCS Club Championship 2027 - Kick-Off",
+   "team1": "Gen.G Mobil1 Racing",
+   "team2": "Team Vitality",
+   "odds": {
+    "pinnacle": {
+     "p1": 3.87,
+     "p2": 1.2,
+     "changed_at": "2026-12-10T06:09:03.820Z"
+    }
+   }
+  },
+  {
+   "fixture_id": "od594002003535743",
+   "start": "2026-12-10T16:00:43.000Z",
+   "tournament": "RLCS Club Championship 2027 - Kick-Off",
+   "team1": "NRG Esports",
+   "team2": "FURIA Esports",
+   "odds": {
+    "pinnacle": {
+     "p1": 2.19,
+     "p2": 1.625,
+     "changed_at": "2026-12-10T06:08:59.038Z"
+    }
+   }
+  },
+  {
+   "fixture_id": "od594002003535749",
+   "start": "2026-12-10T17:00:43.000Z",
+   "tournament": "RLCS Club Championship 2027 - Kick-Off",
+   "team1": "PWR",
+   "team2": "Geekay Esports",
+   "odds": {
+    "pinnacle": {
+     "p1": 4.81,
+     "p2": 1.125,
+     "changed_at": "2026-12-10T06:09:16.325Z"
+    }
+   }
+  },
+  {
+   "fixture_id": "od594002003535752",
+   "start": "2026-12-10T17:00:43.000Z",
+   "tournament": "RLCS Club Championship 2027 - Kick-Off",
+   "team1": "Pioneers",
+   "team2": "M80",
+   "odds": {
+    "pinnacle": {
+     "p1": 2.9,
+     "p2": 1.357,
+     "changed_at": "2026-12-10T06:09:22.328Z"
+    }
+   }
+  },
+  {
+   "fixture_id": "od594002003535753",
+   "start": "2026-12-10T18:00:43.000Z",
+   "tournament": "RLCS Club Championship 2027 - Kick-Off",
+   "team1": "Spacestation Gaming",
+   "team2": "Team Heretics",
+   "odds": {
+    "pinnacle": {
+     "p1": 1.181,
+     "p2": 4.05,
+     "changed_at": "2026-12-10T06:09:37.070Z"
+    }
+   }
+  },
+  {
+   "fixture_id": "od594002003535759",
+   "start": "2026-12-10T18:00:43.000Z",
+   "tournament": "RLCS Club Championship 2027 - Kick-Off",
+   "team1": "Karmine Corp",
+   "team2": "PCS Stride",
+   "odds": {
+    "pinnacle": {
+     "p1": 1.083,
+     "p2": 5.73,
+     "changed_at": "2026-12-10T06:09:32.229Z"
+    }
+   }
+  },
+  {
+   "fixture_id": "od594002003535758",
+   "start": "2026-12-10T19:00:43.000Z",
+   "tournament": "RLCS Club Championship 2027 - Kick-Off",
+   "team1": "Team Vision",
+   "team2": "Wildcard",
+   "odds": {
+    "pinnacle": {
+     "p1": 1.625,
+     "p2": 2.19,
+     "changed_at": "2026-12-10T06:09:52.589Z"
+    }
+   }
+  },
+  {
+   "fixture_id": "od594002003535761",
+   "start": "2026-12-10T19:00:43.000Z",
+   "tournament": "RLCS Club Championship 2027 - Kick-Off",
+   "team1": "All Gamers",
+   "team2": "FaZe",
+   "odds": {
+    "pinnacle": {
+     "p1": 1.222,
+     "p2": 3.67,
+     "changed_at": "2026-12-10T06:09:41.774Z"
+    }
+   }
+  },
+  {
+   "fixture_id": "od594002003535760",
+   "start": "2026-12-10T20:00:43.000Z",
+   "tournament": "RLCS Club Championship 2027 - Kick-Off",
+   "team1": "FUT Esports",
+   "team2": "Manchester City Esports",
+   "odds": {
+    "pinnacle": {
+     "p1": 1.555,
+     "p2": 2.32,
+     "changed_at": "2026-12-10T06:10:10.461Z"
+    }
+   }
+  },
+  {
+   "fixture_id": "od594002003535764",
+   "start": "2026-12-10T20:00:43.000Z",
+   "tournament": "RLCS Club Championship 2027 - Kick-Off",
+   "team1": "Shopify Rebellion",
+   "team2": "Wolves",
+   "odds": {
+    "pinnacle": {
+     "p1": 1.083,
+     "p2": 5.73,
+     "changed_at": "2026-12-10T06:10:02.491Z"
+    }
+   }
+  }
+ ]
 }
