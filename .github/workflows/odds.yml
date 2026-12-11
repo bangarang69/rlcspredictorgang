@@ -1,0 +1,77 @@
+# Odds refresh: fetch bookmaker odds now and republish the page, without the ~8 minute stats pipeline.
+# Run it by hand from the Actions tab ("Odds refresh" > "Run workflow"), e.g. right before matches start.
+# Uses 2 OddsPapi requests (monthly self-cap in config.yaml still applies). Rebuilds the page from the numbers
+# the last stats update saved (the "site-inputs" cache), the same way layout.yml does.
+name: Odds refresh
+
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Fetch now even if the last refresh was recent"
+        type: boolean
+        default: true
+
+concurrency:
+  group: odds-refresh
+  cancel-in-progress: false
+
+permissions:
+  contents: write                     # commit data/odds.json, push the site branch
+
+jobs:
+  odds:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.9"
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+
+      - name: Install packages
+        run: pip install -r requirements-lock.txt
+
+      - name: Restore the last stats update's numbers
+        id: inputs
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            data/rlcs.db
+            outputs/models
+            data/raw/liquipedia/logos
+          key: site-inputs-${{ github.run_id }}
+          restore-keys: site-inputs-
+
+      - name: Stop if no stats update has saved its numbers yet
+        if: steps.inputs.outputs.cache-matched-key == ''
+        run: |
+          echo "::error::No site-inputs cache yet: run the Stats update workflow once first."
+          exit 1
+
+      - name: Fetch odds
+        env:
+          ODDSPAPI_API_KEY: ${{ secrets.ODDSPAPI_API_KEY }}
+        run: python -W ignore -m src.odds ${{ inputs.force && '--force' || '' }}
+
+      - name: Git identity (Vercel's Hobby plan only deploys commits by the account owner)
+        run: |
+          git config user.name "bangarang69"
+          git config user.email "bangarang69@users.noreply.github.com"
+
+      - name: Save the odds
+        run: |
+          git add data/odds.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Odds refresh $(date -u '+%F %H:%M') UTC"
+            git pull --rebase --quiet
+            git push
+          fi
+
+      - name: Build and publish the page
+        run: |
+          python -W ignore -m src.dashboard
+          python -m src.publish
