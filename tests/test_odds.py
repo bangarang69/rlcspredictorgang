@@ -43,3 +43,19 @@ def test_budget_and_schedule():
     ok, why = due(CFG, fresh, Budget({}, 230, NOW), NOW, force=False)
     assert not ok and "h ago" in why
     assert due(CFG, fresh, Budget({}, 230, NOW), NOW, force=True)[0]
+
+
+def test_retries_sooner_when_no_odds_and_match_close(monkeypatch):
+    import src.odds as odds
+    monkeypatch.setattr(odds, "upcoming_soon", lambda cfg, now, hours=None: True)
+    budget = Budget({}, 230, NOW)
+    empty = {"fetched_at": "2026-12-09T18:30:00Z", "matches": []}                     # 1.5 h ago, found nothing
+    assert due(CFG, empty, budget, NOW, force=False) == (True, "match coming up")
+    old = {"fetched_at": "2026-12-09T18:30:00Z",                                      # only matches already begun
+           "matches": [fixture("f1", "2026-12-09T19:00:00.000Z", "A", "B", 1.5, 2.3)]}
+    assert due(CFG, old, budget, NOW, force=False)[0]
+    has = {"fetched_at": "2026-12-09T18:30:00Z",                                      # odds still to come: usual 4 h
+           "matches": [fixture("f1", "2026-12-09T21:00:00.000Z", "A", "B", 1.5, 2.3)]}
+    assert not due(CFG, has, budget, NOW, force=False)[0]
+    monkeypatch.setattr(odds, "upcoming_soon", lambda cfg, now, hours=None: hours is None)   # match 8-48 h away
+    assert not due(CFG, empty, budget, NOW, force=False)[0]
