@@ -101,12 +101,13 @@ def account(cfg: dict, key: str, now: datetime) -> dict | None:
             "month": now.strftime("%Y-%m"), "checked_at": iso(now)}
 
 
-def upcoming_soon(cfg: dict, now: datetime) -> bool:
-    """Is a Liquipedia-listed RLCS match within odds.only_within_hours? (No point spending requests otherwise.)"""
+def upcoming_soon(cfg: dict, now: datetime, hours: float | None = None) -> bool:
+    """Is a Liquipedia-listed RLCS match within `hours` (default odds.only_within_hours)? (No point spending
+    requests otherwise.)"""
     db = project_path(cfg["paths"]["db"])
     if not db.exists():
         return False
-    until = iso(now + timedelta(hours=cfg["odds"]["only_within_hours"]))
+    until = iso(now + timedelta(hours=cfg["odds"]["only_within_hours"] if hours is None else hours))
     with closing(sqlite3.connect(db)) as conn:
         try:
             row = conn.execute("SELECT 1 FROM upcoming_matches WHERE date >= ? AND date <= ? LIMIT 1",
@@ -125,8 +126,14 @@ def due(cfg: dict, state: dict, budget: Budget, now: datetime, force: bool) -> t
         return True, "forced"
     if state.get("fetched_at"):
         age = now - parse_time(state["fetched_at"])
-        if age < timedelta(hours=ocfg["refresh_hours"]):
-            return False, f"last refresh {age.total_seconds() / 3600:.1f} h ago (every {ocfg['refresh_hours']} h)"
+        every = ocfg["refresh_hours"]
+        # Bookmakers often post a match day's lines only a few hours before the first match, so a refresh that
+        # found nothing still to come is retried sooner while a match is close (else odds show up too late).
+        if (not any(parse_time(m["start"]) > now for m in state.get("matches") or [])
+                and upcoming_soon(cfg, now, ocfg["missing_within_hours"])):
+            every = ocfg["missing_refresh_hours"]
+        if age < timedelta(hours=every):
+            return False, f"last refresh {age.total_seconds() / 3600:.1f} h ago (every {every} h)"
     if not upcoming_soon(cfg, now):
         return False, f"no RLCS match in the next {ocfg['only_within_hours']} h"
     return True, "match coming up"
