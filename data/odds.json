@@ -1,12 +1,83 @@
 {
  "account": {
   "request_limit": 250,
-  "request_count": 22,
+  "request_count": 24,
   "month": "2026-12",
-  "checked_at": "2026-12-11T14:27:58Z"
+  "checked_at": "2026-12-11T14:38:26Z"
  },
  "month": "2026-12",
- "requests_used": 20,
- "fetched_at": "2026-12-11T11:21:29Z",
- "matches": []
+ "requests_used": 24,
+ "fetched_at": "2026-12-11T14:38:25Z",
+ "matches": [
+  {
+   "fixture_id": "od594002003540057",
+   "start": "2026-12-11T15:00:50.000Z",
+   "tournament": "RLCS Club Championship 2027 - Kick-Off",
+   "team1": "NRG Esports",
+   "team2": "Team Heretics",
+   "odds": {
+    "pinnacle": {
+     "p1": 1.588,
+     "p2": 2.26,
+     "changed_at": "2026-12-11T13:38:15.096Z"
+    }
+   }
+  },
+  {
+   "fixture_id": "od594002003540061",
+   "start": "2026-12-11T17:30:50.000Z",
+   "tournament": "RLCS Club Championship 2027 - Kick-Off",
+   "team1": "Ninjas in Pyjamas",
+   "team2": "FUT Esports",
+   "odds": {
+    "pinnacle": {
+     "p1": 1.892,
+     "p2": 1.84,
+     "changed_at": "2026-12-11T13:59:04.484Z"
+    }
+   }
+  },
+  {
+   "fixture_id": "od594002003540062",
+   "start": "2026-12-11T18:45:50.000Z",
+   "tournament": "RLCS Club Championship 2027 - Kick-Off",
+   "team1": "Team Vitality",
+   "team2": "Shopify Rebellion",
+   "odds": {
+    "pinnacle": {
+     "p1": 1.74,
+     "p2": 2.02,
+     "changed_at": "2026-12-11T13:43:24.115Z"
+    }
+   }
+  },
+  {
+   "fixture_id": "od594002003540064",
+   "start": "2026-12-12T15:00:50.000Z",
+   "tournament": "RLCS Club Championship 2027 - Kick-Off",
+   "team1": "FURIA Esports",
+   "team2": "Gentle Mates",
+   "odds": {
+    "pinnacle": {
+     "p1": 3.87,
+     "p2": 1.2,
+     "changed_at": "2026-12-11T13:38:36.602Z"
+    }
+   }
+  },
+  {
+   "fixture_id": "od594002003540063",
+   "start": "2026-12-12T16:15:50.000Z",
+   "tournament": "RLCS Club Championship 2027 - Kick-Off",
+   "team1": "Team Falcons",
+   "team2": "Gen.G Mobil1 Racing",
+   "odds": {
+    "pinnacle": {
+     "p1": 1.2,
+     "p2": 3.87,
+     "changed_at": "2026-12-11T13:38:42.748Z"
+    }
+   }
+  }
+ ]
 }
