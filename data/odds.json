@@ -3,10 +3,10 @@
   "request_limit": 250,
   "request_count": 16,
   "month": "2026-12",
-  "checked_at": "2026-12-11T02:32:47Z"
+  "checked_at": "2026-12-11T03:04:10Z"
  },
  "month": "2026-12",
- "requests_used": 16,
- "fetched_at": "2026-12-10T22:52:32Z",
+ "requests_used": 17,
+ "fetched_at": "2026-12-11T03:04:10Z",
  "matches": []
 }
