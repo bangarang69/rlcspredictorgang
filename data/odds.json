@@ -1,13 +1,13 @@
 {
  "account": {
   "request_limit": 250,
-  "request_count": 32,
+  "request_count": 33,
   "month": "2026-12",
-  "checked_at": "2026-12-12T13:52:30Z"
+  "checked_at": "2026-12-12T14:22:42Z"
  },
  "month": "2026-12",
- "requests_used": 32,
- "fetched_at": "2026-12-12T10:15:30Z",
+ "requests_used": 34,
+ "fetched_at": "2026-12-12T14:22:41Z",
  "matches": [
   {
    "fixture_id": "od594002003540064",
@@ -19,7 +19,7 @@
     "pinnacle": {
      "p1": 4.27,
      "p2": 1.162,
-     "changed_at": "2026-12-11T15:23:01.348Z"
+     "changed_at": "2026-12-12T14:01:38.173Z"
     }
    }
   },
@@ -31,9 +31,9 @@
    "team2": "Gen.G Mobil1 Racing",
    "odds": {
     "pinnacle": {
-     "p1": 1.2,
-     "p2": 3.87,
-     "changed_at": "2026-12-11T13:38:42.748Z"
+     "p1": 1.238,
+     "p2": 3.55,
+     "changed_at": "2026-12-12T13:14:07.825Z"
     }
    }
   },
@@ -45,9 +45,9 @@
    "team2": "Team Heretics",
    "odds": {
     "pinnacle": {
-     "p1": 1.222,
-     "p2": 3.67,
-     "changed_at": "2026-12-12T00:22:21.345Z"
+     "p1": 1.184,
+     "p2": 4.02,
+     "changed_at": "2026-12-12T13:14:31.807Z"
     }
    }
   },
@@ -59,9 +59,9 @@
    "team2": "Ninjas in Pyjamas",
    "odds": {
     "pinnacle": {
-     "p1": 1.263,
-     "p2": 3.38,
-     "changed_at": "2026-12-12T00:22:24.745Z"
+     "p1": 1.224,
+     "p2": 3.66,
+     "changed_at": "2026-12-12T13:14:23.129Z"
     }
    }
   }
