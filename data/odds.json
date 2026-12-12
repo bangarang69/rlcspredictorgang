@@ -1,9 +1,9 @@
 {
  "account": {
   "request_limit": 250,
-  "request_count": 31,
+  "request_count": 32,
   "month": "2026-12",
-  "checked_at": "2026-12-12T10:15:31Z"
+  "checked_at": "2026-12-12T10:46:22Z"
  },
  "month": "2026-12",
  "requests_used": 32,
