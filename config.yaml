@@ -157,8 +157,9 @@ powerbi:
   prediction_log_csv: "data/prediction_log.csv"   # source of truth for the prediction log (survives DB rebuilds)
 dashboard:
   output: "outputs/dashboard.html"   # open this file in any browser; rebuilt by every run
-  logo: "assets/logo.png"     # shown top left in the header (png/jpg/svg); embedded into the page
-  favicon: "assets/favicon.png"  # browser tab icon: the header logo padded square at 64x64; embedded into the page
+  logo: "assets/logo.png"     # shown top left in the header (png/jpg/svg); embedded into the page; dark theme
+  logo_light: "assets/logo-light.png"  # same emblem with a dark outline, for the light theme
+  favicon: "assets/favicon.png"  # browser tab icon: the outlined emblem padded square at 64x64; embedded into the page
   default_chart_teams: 5      # the rating chart starts with this many top-ranked teams
   chart_smoothing_series: 5   # rating chart: rolling median over this many series (hides one-off stand-in lineups)
   max_chart_teams: 8         # one colour per team; the palette has 8 colourblind-checked colours

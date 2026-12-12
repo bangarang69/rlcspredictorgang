@@ -259,7 +259,12 @@ def logo_tag(cfg) -> str:
     if not path.exists():
         log.warning("dashboard: logo %s not found; header shows text only", path)
         return ""
-    return f'<img class="logo" src="{data_uri(path)}" alt="Rocket League">'
+    light = project_path(cfg["dashboard"].get("logo_light", "assets/logo-light.png"))
+    if not light.exists():
+        return f'<img class="logo" src="{data_uri(path)}" alt="">'
+    # white emblem: the light theme gets the outlined copy, the dark theme the plain one (CSS picks)
+    return (f'<img class="logo lt" src="{data_uri(light)}" alt="">'
+            f'<img class="logo dk" src="{data_uri(path)}" alt="">')
 
 
 def favicon_tag(cfg) -> str:

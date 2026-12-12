@@ -120,7 +120,7 @@ Output: `outputs/logs/launchd.out` and `outputs/logs/pipeline.log`. Re-run `inst
 
 ### Dashboard (any OS, no Power BI needed)
 `run_all` ends by writing **`outputs/dashboard.html`**: one self-contained page (about 3 MB) that opens in any
-browser, offline. Reload it after a run to see new numbers. The header logo is `assets/logo.png` (`dashboard.logo` in config.yaml). To rebuild only the page: `python -m src.dashboard --open`.
+browser, offline. Reload it after a run to see new numbers. The header logo is `assets/logo.png` for the dark theme and `assets/logo-light.png` (outlined) for the light theme (`dashboard.logo` / `dashboard.logo_light` in config.yaml). To rebuild only the page: `python -m src.dashboard --open`.
 
 | Tab | Shows |
 |---|---|
