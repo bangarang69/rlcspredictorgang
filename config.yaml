@@ -162,6 +162,7 @@ dashboard:
   default_chart_teams: 5      # the rating chart starts with this many top-ranked teams
   chart_smoothing_series: 5   # rating chart: rolling median over this many series (hides one-off stand-in lineups)
   max_chart_teams: 8         # one colour per team; the palette has 8 colourblind-checked colours
+  accuracy_window: 100       # "Accuracy over time" chart: share right over the last this many predicted series
   calibration_bins: 5         # favourite's chance 50-100% split into this many bins
   rows_per_page: 50           # match lists show this many rows, then "Show more"
   stale_after_hours: 36       # "last updated" turns amber after this long (a daily run was missed)

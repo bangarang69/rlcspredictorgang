@@ -134,6 +134,10 @@ h3 { font-size: 15px; margin: 24px 0 4px; }
 .ring .label { font-weight: 650; font-size: 15px; }
 .ring .sub { color: var(--ink-2); font-size: 12px; margin-top: 2px; }
 .form { margin-top: 12px; }
+#accchart { display: block; margin-top: 6px; touch-action: pan-y; }
+.acclegend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 6px; }
+.acclegend span { display: inline-flex; align-items: center; gap: 6px; }
+.acclegend .key { width: 14px; height: 10px; border-radius: 2px; flex: none; }
 .formhead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
 .formhead .label { font-weight: 650; font-size: 15px; }
 .pips { display: flex; gap: 4px; margin: 10px 0 4px; }
@@ -223,6 +227,15 @@ tr.detail:hover { background: none; }
       <h2>Model accuracy</h2>
       <p class="hint" id="acchint"></p>
       <div class="rings" id="rings"></div>
+      <div class="card form chartbox" id="acccard" hidden>
+        <div class="formhead"><span class="label">Accuracy over time</span><span class="small" id="accsum"></span></div>
+        <div class="acclegend small" id="acclegend"></div>
+        <svg id="accchart" role="img" aria-label="Rolling series accuracy over time"></svg>
+        <div class="tip" id="acctip"></div>
+        <details><summary>Show as table</summary>
+          <table><thead><tr><th>Date</th><th>Predictions</th><th class="r">Series right</th></tr></thead><tbody id="accbody"></tbody></table>
+        </details>
+      </div>
       <div class="card form" id="form" hidden>
         <div class="formhead"><span class="label">Recent form</span><span class="small" id="formsum"></span></div>
         <div class="pips" id="pips" role="list"></div>
@@ -722,6 +735,142 @@ const TRACK = ROWS.filter((m) => m.pred && m.winner && !m.ff);
   }
   $("form").hidden = false;
 })();
+/* Accuracy over time, in two parts kept apart: the 2026 test season (scored after the fact on a season the model never
+   saw) and live picks (made by the daily run before the match). Each part is the share right over its own last N
+   series (live: over all live series so far until there are N), one point per day, filled down to the 50% line. */
+const ACC = (function () {
+  const w = D.settings.accuracy_window || 100, minLive = 10;
+  const chron = TRACK.filter((m) => m.date).slice().reverse();     // oldest first
+  function part(rows, need) {
+    const cum = [0];
+    for (const m of rows) cum.push(cum[cum.length - 1] + (pick(m).right ? 1 : 0));
+    const byDay = new Map();
+    for (let i = need - 1; i < rows.length; i++) {
+      const k = Math.min(w, i + 1);
+      byDay.set(rows[i].date.slice(0, 10), { t: T(rows[i].date.slice(0, 10)), acc: (cum[i + 1] - cum[i + 1 - k]) / k,
+        k, from: rows[i + 1 - k].date.slice(0, 10) });
+    }
+    return { pts: [...byDay.values()], n: rows.length, avg: rows.length ? cum[rows.length] / rows.length : null };
+  }
+  const test = part(chron.filter((m) => pick(m).source !== "live"), w);
+  const live = part(chron.filter((m) => pick(m).source === "live"), minLive);
+  if (!test.pts.length) return null;
+  test.slot = 0; test.name = `${M.record.test_season} test season`; test.note = "model never saw these results";
+  live.slot = 1; live.name = "Live picks"; live.note = "made before each match";
+  return { w, parts: [test, live].filter((p) => p.pts.length), test, live };
+})();
+function drawAccuracy() {
+  const card = $("acccard"), svg = $("accchart"), tip = $("acctip");
+  if (!ACC) return;
+  card.hidden = false;
+  if (!card.clientWidth) return;
+  const { w, parts, test, live } = ACC;
+  $("accsum").textContent = `${test.name}: ${pct(test.avg, 1)} of ${test.n.toLocaleString()} series · ` +
+    (live.n ? `live: ${pct(live.avg, 1)} of ${live.n.toLocaleString()}` : "live: none scored yet");
+  $("acclegend").replaceChildren(...[test, live].map((p) => {
+    const key = el("span", { class: "key" }); key.style.background = color(p.slot);
+    return el("span", {}, key, el("span", { text: `${p.name} (${p.note})` }));
+  }));
+  svg.replaceChildren();
+  // Two panels on one y scale: the test season, then live picks on a tinted panel of their own, so the live part has
+  // room to grow and never reads as a continuation of the test line. Side by side on wide screens, stacked on phones.
+  const W = card.clientWidth - 32, narrow = W < 560, ph = narrow ? 170 : 220, gap = narrow ? 34 : 22;
+  const Mg = { l: 44, r: 8, t: 22, b: 24 };
+  const H = narrow ? Mg.t + ph + Mg.b + gap + ph + Mg.b : Mg.t + ph + Mg.b;
+  svg.setAttribute("width", W); svg.setAttribute("height", H); svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const all = parts.flatMap((p) => p.pts);
+  const lo = Math.min(0.5, Math.floor(Math.min(...all.map((q) => q.acc)) * 10) / 10);
+  const hi = Math.min(1, Math.ceil((Math.max(...all.map((q) => q.acc)) + 0.02) * 10) / 10);
+  const plotW = W - Mg.l - Mg.r, liveW = narrow ? plotW : Math.round(plotW * 0.32);
+  const boxes = narrow
+    ? [{ p: test, x0: Mg.l, x1: W - Mg.r, y0: Mg.t }, { p: live, x0: Mg.l, x1: W - Mg.r, y0: Mg.t + ph + Mg.b + gap }]
+    : [{ p: test, x0: Mg.l, x1: W - Mg.r - liveW - gap, y0: Mg.t }, { p: live, x0: W - Mg.r - liveW, x1: W - Mg.r, y0: Mg.t }];
+  const day = (t) => new Date(t).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
+  const hits = [];
+  for (const bx of boxes) {
+    const { p, x0, x1, y0 } = bx, y1 = y0 + ph;
+    const y = (v) => y0 + (hi - v) / (hi - lo) * ph;
+    if (p === live) svg.append(svgEl("rect", { x: x0 - 6, y: y0 - 20, width: x1 - x0 + 12, height: ph + 20, rx: 6, fill: "var(--hover)" }));
+    const head = svgEl("text", { x: x0 + (p === live ? 2 : 0), y: y0 - 6, class: "endlabel" });
+    head.textContent = (p === live ? "Live picks" : p.name) + (p.pts.length ? ` · avg ${pct(p.avg, 1)}` : ""); svg.append(head);
+    for (const v of niceTicks(lo, hi, 4)) {
+      svg.append(svgEl("line", { x1: x0, x2: x1, y1: y(v), y2: y(v), stroke: "var(--grid)" }));
+      if (x0 === Mg.l) { const t = svgEl("text", { x: x0 - 6, y: y(v) + 4, "text-anchor": "end", class: "num" }); t.textContent = pct(v); svg.append(t); }
+    }
+    svg.append(svgEl("line", { x1: x0, x2: x1, y1: y(0.5), y2: y(0.5), stroke: "var(--axis)" }));
+    if (!p.pts.length) {
+      const t = svgEl("text", { x: (x0 + x1) / 2, y: (y0 + y1) / 2, "text-anchor": "middle" });
+      t.textContent = p.n ? `Shown after 10 live series (${p.n} so far)` : "No live picks scored yet"; svg.append(t);
+      continue;
+    }
+    const first = p.pts[0], last = p.pts[p.pts.length - 1];
+    const today = T((D.built_at || "").slice(0, 10)) || last.t;     // live accuracy holds up to the build day
+    const start = first.t, end = p === live ? Math.max(last.t, today, start + 4 * DAY) : last.t;
+    const x = (t) => x0 + (t - start) / (end - start) * (x1 - x0);
+    const span = (end - start) / DAY;
+    if (span <= 62) {          // short span: day ticks
+      const step = [1, 2, 3, 7, 14].find((k) => (x1 - x0) / (span / k) >= 52) || 14;
+      for (let t = start; t <= end && x(t) <= x1 - 18; t += step * DAY) {
+        const tx = svgEl("text", { x: x(t), y: y1 + 16, "text-anchor": "middle" });
+        tx.textContent = new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" }); svg.append(tx);
+      }
+    } else {
+      const every = [1, 2, 3, 6, 12].find((e) => (x1 - x0) / (span / 30 / e) >= 52) || 12;
+      const d0 = new Date(start); let d = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + 1, 1));
+      while (+d <= end) {
+        if (d.getUTCMonth() % every === 0 && x(+d) <= x1 - 14) {
+          const tx = svgEl("text", { x: x(+d), y: y1 + 16, "text-anchor": "middle" });
+          tx.textContent = d.toLocaleDateString(undefined, { month: "short", year: d.getUTCMonth() === 0 ? "2-digit" : undefined, timeZone: "UTC" });
+          svg.append(tx);
+        }
+        d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1));
+      }
+    }
+    // step line: accuracy holds until the next day with results (no slopes across breaks between events)
+    let line = `M${x(first.t).toFixed(1)},${y(first.acc).toFixed(1)}`;
+    for (let i = 1; i < p.pts.length; i++) line += `H${x(p.pts[i].t).toFixed(1)}V${y(p.pts[i].acc).toFixed(1)}`;
+    const xe = x(end);
+    line += `H${xe.toFixed(1)}`;
+    svg.append(svgEl("path", { d: `${line}V${y(0.5)}H${x(first.t).toFixed(1)}Z`, fill: color(p.slot), "fill-opacity": 0.16 }));
+    svg.append(svgEl("line", { x1: x(first.t), x2: xe, y1: y(p.avg), y2: y(p.avg), stroke: "var(--ink-2)", "stroke-dasharray": "4 4" }));
+    svg.append(svgEl("path", { d: line, fill: "none", stroke: color(p.slot), "stroke-width": 2, "stroke-linejoin": "round" }));
+    if (x0 === Mg.l) { const c = svgEl("text", { x: x0 + 4, y: y(0.5) - 5 }); c.textContent = "Coin flip"; svg.append(c); }
+    hits.push({ p, x0, x1, y0, y1, x, y });
+  }
+
+  const hair = svgEl("line", { stroke: "var(--axis)", visibility: "hidden" });
+  const dot = svgEl("circle", { r: 4.5, stroke: "var(--surface)", "stroke-width": 2, visibility: "hidden" });
+  svg.append(hair, dot);
+  const what = (q) => q.k < w ? `of all ${q.k} live series so far right` : `of the last ${w} series right`;
+  const hide = () => { tip.style.display = "none"; hair.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); };
+  for (const h of hits) {
+    const hit = svgEl("rect", { x: h.x0, y: h.y0, width: h.x1 - h.x0, height: h.y1 - h.y0, fill: "transparent" });
+    const move = (e) => {
+      const r = svg.getBoundingClientRect(), mx = e.clientX - r.left;
+      let q = h.p.pts[0]; for (const c of h.p.pts) if (h.x(c.t) <= mx + 4) q = c;     // the step in effect at the pointer
+      hair.setAttribute("x1", h.x(q.t)); hair.setAttribute("x2", h.x(q.t)); hair.setAttribute("y1", h.y0); hair.setAttribute("y2", h.y1);
+      hair.setAttribute("visibility", "visible");
+      dot.setAttribute("cx", h.x(q.t)); dot.setAttribute("cy", h.y(q.acc)); dot.setAttribute("fill", color(h.p.slot)); dot.setAttribute("visibility", "visible");
+      const key = el("span", { class: "key" }); key.style.background = color(h.p.slot);
+      tip.replaceChildren(el("div", { class: "when", text: `${day(q.t)} · ${h.p.name}` }),
+        el("div", { class: "row" }, key, el("strong", { text: pct(q.acc, 1) }), el("span", { text: what(q) })),
+        el("div", { class: "small", text: `Series from ${fmtDate(q.from)} to ${day(q.t)}` }));
+      tip.style.display = "block";
+      const px = h.x(q.t) + 32;
+      tip.style.left = Math.max(8, px + tip.offsetWidth > card.clientWidth ? px - tip.offsetWidth - 32 : px) + "px";
+      tip.style.top = (h.y0 + 40) + "px";
+    };
+    hit.addEventListener("pointermove", move); hit.addEventListener("pointerdown", move); hit.addEventListener("pointerleave", hide);
+    svg.append(hit);
+  }
+
+  const body = $("accbody"); body.replaceChildren();   // month ends of each part, newest first
+  for (const p of parts.slice().reverse()) {
+    const ends = new Map(); for (const q of p.pts) ends.set(new Date(q.t).toISOString().slice(0, 7), q);
+    for (const q of [...ends.values()].reverse())
+      body.append(el("tr", {}, el("td", { text: day(q.t) }), el("td", { text: p.name }), el("td", { class: "r num", text: `${pct(q.acc, 1)} of ${q.k}` })));
+  }
+}
 $("trackhint").textContent = `${TRACK.length.toLocaleString()} predicted series, newest first. Click a row for game scores.`;
 function trackRender(limit) {
   const q = $("tsearch").value.trim().toLowerCase(), f = $("tfilter").value;
@@ -1257,7 +1406,7 @@ function showPage(name, team) {
   if (!PAGES.includes(name)) name = "performance";
   for (const pg of PAGES) $("page-" + pg).hidden = pg !== name;
   for (const b of document.querySelectorAll(".tabs button")) b.setAttribute("aria-selected", String(b.dataset.page === name));
-  if (name === "performance") drawCalibration();
+  if (name === "performance") { drawAccuracy(); drawCalibration(); }
   if (name === "trends") showTrend();
   if (name === "teams") renderTeam(team || store.get("rlcs.team", null));
 }
