@@ -125,13 +125,16 @@ jobs:
           path: outputs/logs/pipeline.log
           retention-days: 14
 
-  # GitHub's schedule above has not been starting runs reliably, so every run starts the next one itself:
-  # wait (25 min while an event or match is near, 5.5 h otherwise; src.match_window --next-wait), then press
-  # "Run workflow" through the API. Cancelling a run (or disabling the workflow) stops the chain; start it
-  # again with the "Run workflow" button. If a run is already queued (e.g. the schedule did fire), it skips.
+  # GitHub's schedule above has not been starting runs reliably (about once a day), so every run starts the next
+  # one itself: wait (25 min while an event or match is near, 5.5 h otherwise; src.match_window --next-wait), then
+  # press "Run workflow" through the API. The chain survives a cancelled run: this job still runs then
+  # (if: always()) and starts the next run right away instead of waiting. Cancelling a run that has not started yet
+  # is caught by restart.yml, and an Odds refresh or Layout deploy also restarts the chain if nothing is queued.
+  # To really stop the updates, disable the workflow (Actions tab > Stats update > "..." > Disable workflow).
+  # If a run is already queued or running (e.g. the schedule did fire), it skips.
   next:
     needs: update
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    if: ${{ always() && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 345
     permissions:
@@ -146,14 +149,23 @@ jobs:
         with:
           python-version: "3.9"
 
-      - name: Wait, then start the next run
-        env:
-          GH_TOKEN: ${{ github.token }}
+      # Skipped if the run was cancelled (cancelling during the wait stops it too): the next step then starts a
+      # run straight away. A failed update still waits, so a broken run can't restart itself every two minutes.
+      - name: Wait for the next run
+        if: ${{ !cancelled() && needs.update.result != 'cancelled' }}
         run: |
-          pip install --quiet "$(grep -i '^pyyaml==' requirements-lock.txt)"
-          minutes=$(python -m src.match_window --next-wait)
+          pip install --quiet "$(grep -i '^pyyaml==' requirements-lock.txt)" || true
+          minutes=$(python -m src.match_window --next-wait 2>/dev/null) || minutes=25
+          case "$minutes" in ''|*[!0-9]*) minutes=25 ;; esac
           echo "Next run in $minutes minutes"
           sleep $((minutes * 60))
+
+      - name: Start the next run
+        if: ${{ always() }}     # also after a cancel or failure, so the chain never dies
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}   # works even if the checkout above was skipped
+        run: |
           others=$(gh run list --workflow daily.yml --limit 20 --json status,databaseId \
                    --jq "[.[] | select(.status != \"completed\" and .databaseId != ${{ github.run_id }})] | length")
           if [ "$others" -gt 0 ]; then echo "Another run is already queued or running; not starting one."; exit 0; fi

@@ -17,6 +17,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
+  actions: write                      # restart the Stats update chain if it has died
   contents: write                     # commit data/odds.json, push the site branch
 
 jobs:
@@ -75,3 +76,16 @@ jobs:
         run: |
           python -W ignore -m src.dashboard
           python -m src.publish
+
+      # Restarts the Stats update chain if it has died (e.g. a run was cancelled), so the site keeps updating.
+      - name: Start a Stats update if none is queued or running
+        if: ${{ always() && github.ref == 'refs/heads/main' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          others=$(gh run list --workflow daily.yml --limit 20 --json status --jq '[.[] | select(.status != "completed")] | length')
+          if [ "$others" -gt 0 ]; then echo "Stats updates are running on their own; nothing to do."; exit 0; fi
+          gh workflow run daily.yml --ref main
+          echo "No Stats update was queued or running, so one was started."
