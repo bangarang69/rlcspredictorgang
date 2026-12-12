@@ -231,6 +231,7 @@ def build(cfg, conn) -> dict:
         "ratings_as_of": current["ratings_as_of"].iloc[0] if len(current) else None,
         "settings": {"default_teams": dcfg["default_chart_teams"], "max_teams": dcfg["max_chart_teams"],
                      "form_days": cfg["powerbi"]["form_days"], "active_days": cfg["powerbi"]["active_days"], "smooth": dcfg["chart_smoothing_series"],
+                     "accuracy_window": dcfg.get("accuracy_window", 100),
                      "stale_hours": dcfg["stale_after_hours"], "page_rows": dcfg["rows_per_page"],
                      "default_best_of": cfg["predict"]["default_best_of"], "value_min_edge": dcfg["value_min_edge"],
                      "my_bookmaker": dcfg["my_bookmaker"], "odds_fetched_at": odds_state.get("fetched_at")},
