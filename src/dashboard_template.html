@@ -789,6 +789,7 @@ function drawAccuracy() {
   const vis = first < 0 ? [] : pts.slice(first);
   const carry = first > 0 ? pts[first - 1] : first < 0 && pts.length ? pts[pts.length - 1] : null;   // value held at the left edge
   const GAP = 14 * DAY;          // longer than this with no results (an off-season): break the line instead of holding it
+  const lead = carry && start - carry.t > GAP && vis.length ? carry : null;   // last value before a long gap into the range
   if (carry && start - carry.t <= GAP) vis.unshift({ ...carry, t: start, carried: true });
 
   svg.replaceChildren();
@@ -797,8 +798,9 @@ function drawAccuracy() {
   if (!vis.length) {
     const t = svgEl("text", { x: W / 2, y: H / 2, "text-anchor": "middle" }); t.textContent = "No predictions in this range."; svg.append(t); return;
   }
-  const lo = Math.min(0.5, Math.floor(Math.min(...vis.map((p) => p.acc)) * 10) / 10);
-  const hi = Math.min(1, Math.max(0.6, Math.ceil((Math.max(...vis.map((p) => p.acc)) + 0.02) * 10) / 10));
+  const vals = vis.map((p) => p.acc).concat(lead ? [lead.acc] : []);
+  const lo = Math.min(0.5, Math.floor(Math.min(...vals) * 10) / 10);
+  const hi = Math.min(1, Math.max(0.6, Math.ceil((Math.max(...vals) + 0.02) * 10) / 10));
   const plotW = W - Mg.l - Mg.r, x = (t) => Mg.l + (t - start) / (end - start) * plotW;
   const y = (v) => Mg.t + (hi - v) / (hi - lo) * (H - Mg.t - Mg.b);
   for (const v of niceTicks(lo, hi, 4)) {
@@ -838,11 +840,17 @@ function drawAccuracy() {
     if (prev && !brk && prev.live === p.live) prev.steps.push([x(p.t), x2, p.acc]);
     else segs.push({ live: p.live, join: !brk, steps: [[x(p.t), x2, p.acc]] });
     brk = !held;
-    if (!held && x(nt) - x2 > 90) {
-      const g = svgEl("text", { x: (x2 + x(nt)) / 2, y: Mg.t + 16, "text-anchor": "middle" });
-      g.textContent = "No matches"; svg.append(g);
+    if (!held && i + 1 < vis.length) {     // off-season: a dotted line joins the two sides
+      svg.append(svgEl("line", { x1: x2, y1: y(p.acc), x2: x(nt), y2: y(vis[i + 1].acc), stroke: "var(--muted)",
+        "stroke-width": 1.5, "stroke-dasharray": "2 4", "stroke-linecap": "round" }));
+      if (x(nt) - x2 > 90) {
+        const g = svgEl("text", { x: (x2 + x(nt)) / 2, y: Mg.t + 16, "text-anchor": "middle" });
+        g.textContent = "No matches"; svg.append(g);
+      }
     }
   }
+  if (lead) svg.append(svgEl("line", { x1: Mg.l, y1: y(lead.acc), x2: x(vis[0].t), y2: y(vis[0].acc), stroke: "var(--muted)",
+    "stroke-width": 1.5, "stroke-dasharray": "2 4", "stroke-linecap": "round" }));
   let lastY = null;
   for (const sg of segs) {
     if (!sg.join) lastY = null;
