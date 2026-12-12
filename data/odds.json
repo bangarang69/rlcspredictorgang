@@ -1,13 +1,13 @@
 {
  "account": {
   "request_limit": 250,
-  "request_count": 26,
+  "request_count": 28,
   "month": "2026-12",
-  "checked_at": "2026-12-12T05:36:03Z"
+  "checked_at": "2026-12-12T06:06:41Z"
  },
  "month": "2026-12",
- "requests_used": 26,
- "fetched_at": "2026-12-12T01:57:45Z",
+ "requests_used": 28,
+ "fetched_at": "2026-12-12T06:06:40Z",
  "matches": [
   {
    "fixture_id": "od594002003540064",
