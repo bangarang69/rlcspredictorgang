@@ -1,27 +1,12 @@
 {
  "account": {
   "request_limit": 250,
-  "request_count": 36,
+  "request_count": 37,
   "month": "2026-12",
-  "checked_at": "2026-12-12T19:02:40Z"
+  "checked_at": "2026-12-12T19:34:01Z"
  },
  "month": "2026-12",
- "requests_used": 36,
- "fetched_at": "2026-12-12T18:31:53Z",
- "matches": [
-  {
-   "fixture_id": "od594002003542661",
-   "start": "2026-12-12T19:30:50.000Z",
-   "tournament": "RLCS Club Championship 2027 - Kick-Off",
-   "team1": "Team Vitality",
-   "team2": "Ninjas in Pyjamas",
-   "odds": {
-    "pinnacle": {
-     "p1": 1.224,
-     "p2": 3.66,
-     "changed_at": "2026-12-12T18:16:35.129Z"
-    }
-   }
-  }
- ]
+ "requests_used": 37,
+ "fetched_at": "2026-12-12T19:34:01Z",
+ "matches": []
 }
