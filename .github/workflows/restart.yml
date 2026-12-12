@@ -1,0 +1,31 @@
+# Restart stats updates: if a Stats update run is cancelled before it starts (e.g. a queued run cancelled from the
+# Actions tab), its own "next" job never runs, so nothing would start the following run. This starts one
+# when a Stats update ends cancelled and no other run is queued or running. A run cancelled after it started
+# restarts the chain itself (daily.yml, "next" job); this then sees that run queued and does nothing.
+# To really stop the updates, disable the Stats update workflow instead of cancelling runs.
+name: Restart stats updates
+
+on:
+  workflow_run:
+    workflows: ["Stats update"]
+    types: [completed]
+
+permissions:
+  actions: write                      # start a Stats update run
+
+jobs:
+  restart:
+    if: ${{ github.event.workflow_run.conclusion == 'cancelled' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Start a Stats update if none is queued or running
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sleep 90                    # give the cancelled run's own "next" job time to start one first
+          others=$(gh run list --workflow daily.yml --limit 20 --json status --jq '[.[] | select(.status != "completed")] | length')
+          if [ "$others" -gt 0 ]; then echo "A Stats update is already queued or running; nothing to do."; exit 0; fi
+          gh workflow run daily.yml --ref main
+          echo "Started a Stats update."

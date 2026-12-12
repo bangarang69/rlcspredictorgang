@@ -174,6 +174,10 @@ For a refresh right now, use the "Run workflow" button (it always does the full 
   ever gone (GitHub drops entries unused for 7 days), the next run downloads everything again, which takes hours.
 - After each run the prediction log and `data/match_window.json` are committed to `main`: `git pull` to get them locally.
 - Run it by hand: Actions tab → "Stats update" → "Run workflow". The run log is kept as an artifact for 14 days.
+- **It keeps itself going.** GitHub's schedule only fires about once a day here, so each run starts the next one.
+  Cancelling a run no longer stops that: the cancelled run (or `.github/workflows/restart.yml`) starts a fresh one,
+  and an Odds refresh or Layout deploy also starts one if none is queued or running. To really stop the updates,
+  disable the workflow (Actions tab → "Stats update" → "..." → Disable workflow).
 - **Layout changes go live on their own.** Merging a change to the page (`src/dashboard_template.html`,
   `src/dashboard.py` or `assets/`) to `main` starts `.github/workflows/layout.yml` ("Layout deploy"), which rebuilds
   the page from the numbers the last stats update saved and publishes it in a couple of minutes, without
