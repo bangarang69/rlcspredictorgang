@@ -1,12 +1,12 @@
 {
  "account": {
   "request_limit": 250,
-  "request_count": 37,
+  "request_count": 38,
   "month": "2026-12",
-  "checked_at": "2026-12-12T20:04:36Z"
+  "checked_at": "2026-12-12T20:36:07Z"
  },
  "month": "2026-12",
- "requests_used": 37,
- "fetched_at": "2026-12-12T19:34:01Z",
+ "requests_used": 38,
+ "fetched_at": "2026-12-12T20:36:06Z",
  "matches": []
 }
