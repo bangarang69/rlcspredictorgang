@@ -1,5 +1,5 @@
 {
- "written_at": "2026-12-13T16:15:10+00:00",
+ "written_at": "2026-12-13T16:46:08+00:00",
  "events": [
   {
    "event_id": "Rocket League Championship Series/Club Championship/2027/Kick-Off",
@@ -7,7 +7,5 @@
    "end": "2026-12-13"
   }
  ],
- "upcoming_matches": [
-  "2026-12-13T16:10:00Z"
- ]
+ "upcoming_matches": []
 }
