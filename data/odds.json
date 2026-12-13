@@ -1,41 +1,12 @@
 {
  "account": {
   "request_limit": 250,
-  "request_count": 46,
+  "request_count": 47,
   "month": "2026-12",
-  "checked_at": "2026-12-13T16:45:34Z"
+  "checked_at": "2026-12-13T17:17:25Z"
  },
  "month": "2026-12",
- "requests_used": 46,
- "fetched_at": "2026-12-13T13:07:10Z",
- "matches": [
-  {
-   "fixture_id": "od594002003546883",
-   "start": "2026-12-13T15:00:45.000Z",
-   "tournament": "RLCS Club Championship 2027 - Kick-Off",
-   "team1": "FURIA Esports",
-   "team2": "Team Vitality",
-   "odds": {
-    "pinnacle": {
-     "p1": 3.7,
-     "p2": 1.218,
-     "changed_at": "2026-12-13T12:23:43.650Z"
-    }
-   }
-  },
-  {
-   "fixture_id": "od594002003546884",
-   "start": "2026-12-13T16:15:45.000Z",
-   "tournament": "RLCS Club Championship 2027 - Kick-Off",
-   "team1": "Team Falcons",
-   "team2": "Twisted Minds",
-   "odds": {
-    "pinnacle": {
-     "p1": 1.666,
-     "p2": 2.12,
-     "changed_at": "2026-12-13T09:51:52.116Z"
-    }
-   }
-  }
- ]
+ "requests_used": 47,
+ "fetched_at": "2026-12-13T17:17:24Z",
+ "matches": []
 }
