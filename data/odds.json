@@ -1,13 +1,13 @@
 {
  "account": {
   "request_limit": 250,
-  "request_count": 44,
+  "request_count": 46,
   "month": "2026-12",
-  "checked_at": "2026-12-13T12:35:37Z"
+  "checked_at": "2026-12-13T13:07:11Z"
  },
  "month": "2026-12",
- "requests_used": 44,
- "fetched_at": "2026-12-13T09:02:45Z",
+ "requests_used": 46,
+ "fetched_at": "2026-12-13T13:07:10Z",
  "matches": [
   {
    "fixture_id": "od594002003546883",
@@ -17,9 +17,9 @@
    "team2": "Team Vitality",
    "odds": {
     "pinnacle": {
-     "p1": 2.97,
-     "p2": 1.34,
-     "changed_at": "2026-12-13T08:56:48.665Z"
+     "p1": 3.7,
+     "p2": 1.218,
+     "changed_at": "2026-12-13T12:23:43.650Z"
     }
    }
   },
@@ -31,9 +31,9 @@
    "team2": "Twisted Minds",
    "odds": {
     "pinnacle": {
-     "p1": 1.568,
-     "p2": 2.3,
-     "changed_at": "2026-12-12T23:36:45.886Z"
+     "p1": 1.666,
+     "p2": 2.12,
+     "changed_at": "2026-12-13T09:51:52.116Z"
     }
    }
   }
