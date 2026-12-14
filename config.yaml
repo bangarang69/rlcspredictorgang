@@ -210,3 +210,8 @@ server:                       # GitHub Actions wakes up every 30 minutes; these 
   # GitHub's own schedule has proved unreliable, so each run also starts the next one after a wait:
   chain_wait_minutes_busy: 25   # while an event or match is near
   chain_wait_minutes_idle: 330  # otherwise (5.5 h: under hours_before_event and GitHub's 6 h job limit)
+  # Offseason: disable the Stats update workflow to pause everything. While it is disabled, event-watch.yml checks
+  # Liquipedia once a day (src/event_watch.py), opens a GitHub issue when a new event is announced, and
+  # re-enables the Stats update workflow this many days before the event starts.
+  event_watch_file: "data/event_watch.json"   # events already announced
+  resume_days_before_event: 3
