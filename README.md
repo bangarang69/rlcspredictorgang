@@ -178,6 +178,15 @@ For a refresh right now, use the "Run workflow" button (it always does the full 
   Cancelling a run no longer stops that: the cancelled run (or `.github/workflows/restart.yml`) starts a fresh one,
   and an Odds refresh or Layout deploy also starts one if none is queued or running. To really stop the updates,
   disable the workflow (Actions tab → "Stats update" → "..." → Disable workflow).
+- **Offseason pause.** Between RLCS events, disable the "Stats update" workflow (as above): no more pipeline
+  runs, so no Liquipedia, ballchasing or OddsPapi calls. While it is disabled, `.github/workflows/event-watch.yml`
+  ("New event watch") checks Liquipedia once a day (`src/event_watch.py`, about 5-10 requests). When a new S/A-Tier
+  RLCS event is announced it opens a GitHub issue assigned to you, which GitHub emails you (as long as email is on
+  under GitHub Settings → Notifications). Three days before the event starts (`server.resume_days_before_event`)
+  it re-enables "Stats update" and starts a run, so the site is live again before the first match. To resume
+  sooner, choose "Enable workflow" on the "Stats update" page. Each event is announced once
+  (`data/event_watch.json`). GitHub turns off scheduled workflows in a repo with no commits for 60 days (it emails
+  a warning first): if that happens, re-enable "New event watch" from the Actions tab.
 - **Layout changes go live on their own.** Merging a change to the page (`src/dashboard_template.html`,
   `src/dashboard.py` or `assets/`) to `main` starts `.github/workflows/layout.yml` ("Layout deploy"), which rebuilds
   the page from the numbers the last stats update saved and publishes it in a couple of minutes, without

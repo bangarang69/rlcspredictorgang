@@ -1,0 +1,87 @@
+# New event watch: only does anything while the Stats update workflow is disabled (paused for the offseason).
+# Then once a day it asks Liquipedia whether a new RLCS event has been announced (src/event_watch.py, about
+# 5-10 requests, no OddsPapi). A new event opens a GitHub issue assigned to you, which GitHub emails you.
+# A few days before a known event starts (server.resume_days_before_event) it re-enables Stats update and
+# starts a run, so the site is updating again before the first match.
+#
+# Pause:  Actions tab > Stats update > "..." > Disable workflow.
+# Resume: Actions tab > Stats update > Enable workflow (or let this do it).
+name: New event watch
+
+on:
+  schedule:
+    - cron: "23 15 * * *"     # daily, 15:23 UTC (9:23 AM Regina); a skipped day is caught up the next
+  workflow_dispatch:          # "Run workflow": check now, even if Stats update is not paused
+
+concurrency:
+  group: event-watch
+  cancel-in-progress: false
+
+permissions:
+  actions: write              # re-enable and start Stats update
+  contents: write             # commit data/event_watch.json
+  issues: write               # the notification
+
+jobs:
+  watch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Are stats updates paused?
+        id: paused
+        run: |
+          state=$(gh api "repos/$GH_REPO/actions/workflows/daily.yml" --jq .state)
+          echo "Stats update workflow: $state"
+          if [ "$state" = active ] && [ "${{ github.event_name }}" != workflow_dispatch ]; then
+            echo "Not paused, so Stats update finds new events itself; nothing to do."
+            echo "check=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "check=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        if: steps.paused.outputs.check == 'true'
+
+      - uses: actions/setup-python@v5
+        if: steps.paused.outputs.check == 'true'
+        with:
+          python-version: "3.9"
+
+      - name: Look for a newly announced RLCS event
+        if: steps.paused.outputs.check == 'true'
+        id: watch
+        env:
+          LIQUIPEDIA_CONTACT: ${{ secrets.LIQUIPEDIA_CONTACT }}
+        run: |
+          pip install --quiet $(grep -iE '^(pyyaml|requests|python-dotenv)==' requirements-lock.txt)
+          python -W ignore -m src.event_watch
+
+      - name: Email you (a GitHub issue assigned to you)
+        if: steps.watch.outputs.announce == 'true'
+        env:
+          TITLE: ${{ steps.watch.outputs.title }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          printf '@%s\n\n' "$OWNER" | cat - outputs/new_events.md > /tmp/body.md
+          gh api "repos/$GH_REPO/issues" -f title="$TITLE" -F body=@/tmp/body.md -f "assignees[]=$OWNER" --jq .html_url
+
+      - name: Remember what was announced
+        if: steps.watch.outputs.announce == 'true'
+        run: |
+          git config user.name "bangarang69"
+          git config user.email "bangarang69@users.noreply.github.com"
+          git add data/event_watch.json
+          git commit -m "Event watch: new RLCS event announced"
+          git pull --rebase --autostash --quiet   # api_usage.json may have changed; not committed here
+          git push
+
+      - name: Resume stats updates (an event starts soon)
+        if: steps.watch.outputs.resume == 'true' && steps.paused.outputs.state != 'active'
+        run: |
+          gh api -X PUT "repos/$GH_REPO/actions/workflows/daily.yml/enable"
+          gh workflow run daily.yml --ref main
+          echo "Stats update re-enabled and started."

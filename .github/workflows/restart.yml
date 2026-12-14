@@ -25,6 +25,9 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           sleep 90                    # give the cancelled run's own "next" job time to start one first
+          if [ "$(gh api "repos/$GH_REPO/actions/workflows/daily.yml" --jq .state)" != active ]; then
+            echo "Stats updates are paused (workflow disabled); not starting one."; exit 0
+          fi
           others=$(gh run list --workflow daily.yml --limit 20 --json status --jq '[.[] | select(.status != "completed")] | length')
           if [ "$others" -gt 0 ]; then echo "A Stats update is already queued or running; nothing to do."; exit 0; fi
           gh workflow run daily.yml --ref main

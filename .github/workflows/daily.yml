@@ -166,6 +166,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}   # works even if the checkout above was skipped
         run: |
+          if [ "$(gh api "repos/$GH_REPO/actions/workflows/daily.yml" --jq .state)" != active ]; then
+            echo "Stats updates are paused (workflow disabled); not starting one."; exit 0
+          fi
           others=$(gh run list --workflow daily.yml --limit 20 --json status,databaseId \
                    --jq "[.[] | select(.status != \"completed\" and .databaseId != ${{ github.run_id }})] | length")
           if [ "$others" -gt 0 ]; then echo "Another run is already queued or running; not starting one."; exit 0; fi
