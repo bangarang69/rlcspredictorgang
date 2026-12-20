@@ -60,6 +60,45 @@ jobs:
           pip install --quiet $(grep -iE '^(pyyaml|requests|python-dotenv)==' requirements-lock.txt)
           python -W ignore -m src.event_watch
 
+      # Liquipedia blocks IPs for a while when it is busy (GitHub's runners share theirs), so one refused
+      # day is not a failure: the watch asks once, stops, and tries again tomorrow. The date of the last
+      # check that reached Liquipedia is kept in GitHub's cache; the run fails (so GitHub emails you) only
+      # once no check has worked for 5 days.
+      - name: Last check that reached Liquipedia
+        if: steps.paused.outputs.check == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: .event-watch-last-ok
+          key: event-watch-ok-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: event-watch-ok-
+
+      - name: Check how long Liquipedia has refused
+        if: steps.watch.outputs.blocked == 'false' || steps.watch.outputs.blocked == 'true'
+        run: |
+          if [ "${{ steps.watch.outputs.blocked }}" = false ]; then
+            date -u +%F > .event-watch-last-ok
+            exit 0
+          fi
+          last=$(cat .event-watch-last-ok 2>/dev/null || true)
+          if [ -z "$last" ]; then   # nothing cached yet: use the newest successful run of this workflow
+            last=$(gh api "repos/$GH_REPO/actions/workflows/event-watch.yml/runs?status=success&per_page=1" \
+                     --jq '.workflow_runs[0].created_at // empty' | cut -c1-10)
+            [ -n "$last" ] && echo "$last" > .event-watch-last-ok
+          fi
+          days=$(( ( $(date -u +%s) - $(date -u -d "${last:-1970-01-01}" +%s) ) / 86400 ))
+          if [ "$days" -ge 5 ]; then
+            echo "::error::Liquipedia has refused the event watch for $days days (last check that worked: ${last:-unknown}). New RLCS events are not being noticed, and Stats update will not turn itself back on."
+            exit 1
+          fi
+          echo "::warning::Liquipedia refused today's check (HTTP 429, a temporary IP block). Trying again tomorrow; last check that worked: $last."
+
+      - name: Remember the last check that worked
+        if: always() && hashFiles('.event-watch-last-ok') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: .event-watch-last-ok
+          key: event-watch-ok-${{ github.run_id }}-${{ github.run_attempt }}
+
       - name: Email you (a GitHub issue assigned to you)
         if: steps.watch.outputs.announce == 'true'
         env:

@@ -43,7 +43,8 @@ def user_agent(base: str) -> str:
 
 
 class Liquipedia:
-    def __init__(self):
+    def __init__(self, max_retries: int | None = None):
+        """max_retries: attempts per request before giving up on HTTP 429 (default sources.liquipedia.max_retries)."""
         config = load_config()
         self.cfg = config["sources"]["liquipedia"]
         self.raw = project_path(config["paths"]["raw_dir"]) / "liquipedia"
@@ -51,7 +52,8 @@ class Liquipedia:
         # the run continue with cached data instead of retrying every request for ~10 minutes each.
         self.client = CachedClient(self.cfg["api_url"], {"User-Agent": user_agent(self.cfg["user_agent"]),
                                                          "Accept-Encoding": "gzip"},
-                                   max_retries=self.cfg.get("max_retries", 3), abort_on_rate_limit=True)
+                                   max_retries=max_retries or self.cfg.get("max_retries", 3),
+                                   abort_on_rate_limit=True)
         count = liquipedia_counter()      # for the Liquipedia quota bar on the page (src.api_usage)
         self.limiter = RateLimiter(self.cfg["seconds_between_requests"], on_call=count)
         self.parse_limiter = RateLimiter(self.cfg["seconds_between_parse_requests"], on_call=lambda: count(parse=True))
