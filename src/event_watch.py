@@ -12,6 +12,10 @@ It writes for the workflow (GITHUB_OUTPUT):
                  (GitHub emails it to you), with the text from outputs/new_events.md
   resume=true    a known event starts within server.resume_days_before_event days: the workflow re-enables
                  the Stats update workflow, which then picks the event up on its own
+  blocked=true   Liquipedia answered HTTP 429 (it temporarily blocks IPs, and GitHub's runners share theirs):
+                 nothing was checked today. The script asks once and stops, because Liquipedia warns that
+                 repeated hits on a block can make it permanent; the workflow tries again the next day and
+                 only fails once no check has worked for several days.
 Events already announced are kept in data/event_watch.json, so each one is announced once.
 """
 from __future__ import annotations
@@ -97,7 +101,7 @@ def upcoming_events(pages: list[tuple[str, str]], tiers: set[int], today: date) 
 def fetch_upcoming(cfg: dict, today: date) -> dict[str, dict]:
     from src.ingest.liquipedia import Liquipedia
 
-    lp = Liquipedia()
+    lp = Liquipedia(max_retries=1)     # one try: retrying into an IP block only extends it
     titles = lp.list_pages("", refresh=True)
     wanted = candidate_pages(titles, today, cfg["sources"]["liquipedia"]["skip_title_parts"])
     log.info("%s RLCS pages listed, %s event pages from %s on to read", len(titles), len(wanted), today.year)
@@ -141,14 +145,20 @@ def main():
     state_path = project_path(scfg["event_watch_file"])
     state = json.loads(state_path.read_text(encoding="utf-8")) if state_path.exists() else {"announced": []}
 
-    events = fetch_upcoming(cfg, today)
+    from src.ingest.http_client import RateLimited
+    try:
+        events = fetch_upcoming(cfg, today)
+    except RateLimited as exc:
+        log.warning("Liquipedia refused the request (HTTP 429), so nothing was checked today: %s", exc)
+        write_outputs({"announce": "false", "resume": "false", "blocked": "true"})
+        return
     new, resume = decide(events, state["announced"], today, scfg["resume_days_before_event"])
     for e in events.values():
         log.info("Upcoming: %s, starts %s%s", e["name"], e["start"], " (new)" if e in new else "")
     if not events:
         log.info("No upcoming RLCS event on Liquipedia yet")
 
-    outputs = {"announce": "false", "resume": "true" if resume else "false"}
+    outputs = {"announce": "false", "resume": "true" if resume else "false", "blocked": "false"}
     if new:
         title, body = message(new, scfg["resume_days_before_event"])
         out = project_path("outputs/new_events.md")
@@ -158,6 +168,10 @@ def main():
         state["announced"] = sorted(set(state["announced"]) | {e["title"] for e in new})
         state_path.write_text(json.dumps(state, indent=1) + "\n", encoding="utf-8")
     log.info("Announce: %s, resume: %s", outputs["announce"], outputs["resume"])
+    write_outputs(outputs)
+
+
+def write_outputs(outputs: dict[str, str]):
     if os.getenv("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
             f.writelines(f"{k}={v}\n" for k, v in outputs.items())

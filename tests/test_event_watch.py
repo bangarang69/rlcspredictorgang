@@ -51,3 +51,18 @@ def test_decide_announces_once_and_resumes_shortly_before_start():
 def test_message_names_the_event():
     title, body = message([{"name": "RLCS Major 1", "start": "2027-01-16", "url": "u"}], 3)
     assert "RLCS Major 1" in title and "2027-01-16" in title and "[RLCS Major 1](u)" in body
+
+
+def test_rate_limited_day_is_reported_as_blocked(tmp_path, monkeypatch):
+    """Liquipedia's 429 (an IP block) ends the day's check quietly, with blocked=true for the workflow."""
+    import src.event_watch as ew
+    from src.ingest.http_client import RateLimited
+
+    def refuse(cfg, today):
+        raise RateLimited("https://liquipedia.net/rocketleague/api.php refused 1 attempts with HTTP 429")
+
+    out = tmp_path / "github_output"
+    monkeypatch.setattr(ew, "fetch_upcoming", refuse)
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out))
+    ew.main()
+    assert out.read_text(encoding="utf-8").splitlines() == ["announce=false", "resume=false", "blocked=true"]
